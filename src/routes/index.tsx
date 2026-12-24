@@ -34,7 +34,7 @@ import {
   useMoveTask,
 } from '~/hooks/use-tasks'
 import { useTodoEvents } from '~/hooks/use-todo-events'
-import { compareRanks } from '~/services/lexorank'
+import { compareRanks, rankBetween } from '~/services/lexorank'
 import type { TaskDTO } from '~/types/todo'
 
 export const Route = createFileRoute('/')({
@@ -65,7 +65,7 @@ function IndexPage() {
   const [selectedTask, setSelectedTask] = useState<TaskDTO | null>(null)
 
   // Data + mutations.
-  const { data: tasks = [], isLoading } = useWeekTasks(weekStart)
+  const { data: tasks = [], isLoading } = useWeekTasks(weekStart, !!session)
   const createMutation = useCreateTask(weekStart)
   const updateMutation = useUpdateTask(weekStart)
   const toggleMutation = useToggleComplete(weekStart)
@@ -264,18 +264,23 @@ function IndexPage() {
     const task = dayTasks[idx]
     const swapTask = dayTasks[swapIdx]
 
-    // Compute new position: take the swap task's position.
+    // Single atomic move: compute a rank between the swap task and its
+    // outer neighbour, then persist with one request.
+    const position =
+      direction === 'down'
+        ? rankBetween(
+            swapTask.position,
+            dayTasks[swapIdx + 1]?.position ?? null,
+          )
+        : rankBetween(
+            dayTasks[swapIdx - 1]?.position ?? null,
+            swapTask.position,
+          )
+
     moveTaskApi(taskId, {
       scheduled_date: date,
-      position: swapTask.position,
+      position,
     })
-      .then(() => {
-        // Also nudge the swap task to the old position to complete the swap.
-        return moveTaskApi(swapTask.id, {
-          scheduled_date: date,
-          position: task.position,
-        })
-      })
       .then(() => {
         queryClient.invalidateQueries({ queryKey: ['tasks'] })
       })

@@ -41,6 +41,40 @@ describe('computeMoveRank', () => {
     expect(typeof rank).toBe('string')
     expect(rank.length).toBeGreaterThan(0)
   })
+
+  // Exact-rank regression tests: same-day drag must produce the precise
+  // lexorank computed from the PRE-move list. The useMoveTask hook computes
+  // the position before mutating the cache; these lock in the expected values.
+
+  it('same-day drag-down produces exact rank (a over b)', () => {
+    // Moving 'a' (pos 'a') down over 'b' (pos 'm'): lands between 'm' and 'z'.
+    expect(computeMoveRank(items, 'a', 'b')).toBe('t')
+  })
+
+  it('same-day drag-down produces exact rank (a over c)', () => {
+    // Moving 'a' down over 'c' (pos 'z'): lands after 'z'.
+    expect(computeMoveRank(items, 'a', 'c')).toBe('zi')
+  })
+
+  it('same-day drag-down produces exact rank (b over c)', () => {
+    // Moving 'b' (pos 'm') down over 'c' (pos 'z'): lands after 'z'.
+    expect(computeMoveRank(items, 'b', 'c')).toBe('zi')
+  })
+
+  it('same-day drag-up produces exact rank (c over a)', () => {
+    // Moving 'c' (pos 'z') up over 'a' (pos 'a'): lands before 'a'.
+    expect(computeMoveRank(items, 'c', 'a')).toBe('5')
+  })
+
+  it('same-day drag-up produces exact rank (c over b)', () => {
+    // Moving 'c' up over 'b' (pos 'm'): lands between 'a' and 'm'.
+    expect(computeMoveRank(items, 'c', 'b')).toBe('g')
+  })
+
+  it('same-day drag-up produces exact rank (b over a)', () => {
+    // Moving 'b' up over 'a' (pos 'a'): lands before 'a'.
+    expect(computeMoveRank(items, 'b', 'a')).toBe('5')
+  })
 })
 
 describe('computeCrossDayRank', () => {

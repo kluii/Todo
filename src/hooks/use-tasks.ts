@@ -24,6 +24,7 @@ import {
 } from '~/lib/api-client'
 import { getWeekDays } from '~/lib/date-utils'
 import { computeCrossDayRank, computeMoveRank } from '~/hooks/dnd-utils'
+import { compareRanks, initialRank, rankAfter } from '~/services/lexorank'
 import type { RecurrenceRule, TaskDTO } from '~/types/todo'
 
 // ---------------------------------------------------------------------------
@@ -38,11 +39,12 @@ export function tasksKey(weekStart: string) {
 /**
  * Fetch all tasks for the week containing `weekStart` (Monday).
  */
-export function useWeekTasks(weekStart: string) {
+export function useWeekTasks(weekStart: string, enabled = true) {
   const days = getWeekDays(weekStart)
   return useQuery({
     queryKey: tasksKey(weekStart),
     queryFn: () => listTasks(days[0], days[6]),
+    enabled,
   })
 }
 
@@ -65,6 +67,13 @@ export function useCreateTask(weekStart: string) {
       const cancelPromise = queryClient.cancelQueries({ queryKey: key })
       const previous = queryClient.getQueryData<TaskDTO[]>(key)
 
+      // Compute an end-of-day rank so the optimistic task sorts last.
+      const dayTasks = (previous ?? [])
+        .filter((t) => t.scheduledDate === input.scheduled_date)
+        .sort((a, b) => compareRanks(a.position, b.position))
+      const last = dayTasks[dayTasks.length - 1]
+      const optimisticPosition = last ? rankAfter(last.position) : initialRank()
+
       // Synchronous optimistic add — before awaiting cancelPromise.
       const optimistic: TaskDTO = {
         id: `optimistic-${Date.now()}`,
@@ -74,7 +83,7 @@ export function useCreateTask(weekStart: string) {
         completed: false,
         completedAt: null,
         scheduledDate: input.scheduled_date,
-        position: 'optimistic',
+        position: optimisticPosition,
         recurrenceRule: input.recurrence_rule ?? null,
         createdViaMcp: false,
         createdAt: new Date().toISOString(),
@@ -249,32 +258,20 @@ export interface MoveTaskVars {
  * Move mutation for drag-and-drop. Computes the new lexorank position
  * client-side, applies the optimistic cache update synchronously, then
  * calls `PATCH /api/v1/tasks/:id/move`.
+ *
+ * The target `position` is computed from the PRE-mutation cache inside
+ * the `mutate` wrapper — before `onMutate` fires. Computing it inside
+ * `mutationFn` would read the already-optimistically-updated cache and
+ * produce a wrong rank for same-day moves.
  */
 export function useMoveTask(weekStart: string) {
   const queryClient = useQueryClient()
 
-  return useMutation({
-    mutationFn: async (vars: MoveTaskVars) => {
-      // Read current cache to compute the rank — done inside mutationFn
-      // so it sees the post-optimistic state.
-      const current =
-        queryClient.getQueryData<TaskDTO[]>(tasksKey(weekStart)) ?? []
-      const targetDayTasks = current
-        .filter((t) => t.scheduledDate === vars.toDate && t.id !== vars.taskId)
-        .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
-
-      const position =
-        vars.fromDate === vars.toDate
-          ? computeMoveRank(
-              current.filter((t) => t.scheduledDate === vars.toDate),
-              vars.taskId,
-              vars.overTaskId,
-            )
-          : computeCrossDayRank(targetDayTasks, vars.overTaskId)
-
+  const mutation = useMutation({
+    mutationFn: async (vars: MoveTaskVars & { position: string }) => {
       return moveTask(vars.taskId, {
         scheduled_date: vars.toDate,
-        position,
+        position: vars.position,
       })
     },
     onMutate: async (vars) => {
@@ -284,32 +281,11 @@ export function useMoveTask(weekStart: string) {
       const cancelPromise = queryClient.cancelQueries({ queryKey: key })
       const previous = queryClient.getQueryData<TaskDTO[]>(key)
 
-      const current = previous ?? []
-      const moving = current.find((t) => t.id === vars.taskId)
-      if (!moving) {
-        await cancelPromise
-        return { previous }
-      }
-
-      // Compute the optimistic rank from the pre-move state.
-      const targetDayTasks = current
-        .filter((t) => t.scheduledDate === vars.toDate && t.id !== vars.taskId)
-        .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
-
-      const newPosition =
-        vars.fromDate === vars.toDate
-          ? computeMoveRank(
-              current.filter((t) => t.scheduledDate === vars.toDate),
-              vars.taskId,
-              vars.overTaskId,
-            )
-          : computeCrossDayRank(targetDayTasks, vars.overTaskId)
-
       // Synchronous optimistic update — before awaiting cancelPromise.
       queryClient.setQueryData<TaskDTO[]>(key, (old) =>
         old?.map((t) =>
           t.id === vars.taskId
-            ? { ...t, scheduledDate: vars.toDate, position: newPosition }
+            ? { ...t, scheduledDate: vars.toDate, position: vars.position }
             : t,
         ),
       )
@@ -319,7 +295,7 @@ export function useMoveTask(weekStart: string) {
       queryClient.setQueryData<TaskDTO[]>(key, (old) =>
         old?.map((t) =>
           t.id === vars.taskId
-            ? { ...t, scheduledDate: vars.toDate, position: newPosition }
+            ? { ...t, scheduledDate: vars.toDate, position: vars.position }
             : t,
         ),
       )
@@ -335,4 +311,31 @@ export function useMoveTask(weekStart: string) {
       queryClient.invalidateQueries({ queryKey: ['tasks'] })
     },
   })
+
+  const mutate = (
+    vars: MoveTaskVars,
+    options?: Parameters<typeof mutation.mutate>[1],
+  ) => {
+    // Compute position from the pre-mutation cache — before onMutate fires.
+    const current =
+      queryClient.getQueryData<TaskDTO[]>(tasksKey(weekStart)) ?? []
+    const position =
+      vars.fromDate === vars.toDate
+        ? computeMoveRank(
+            current.filter((t) => t.scheduledDate === vars.toDate),
+            vars.taskId,
+            vars.overTaskId,
+          )
+        : computeCrossDayRank(
+            current
+              .filter(
+                (t) => t.scheduledDate === vars.toDate && t.id !== vars.taskId,
+              )
+              .sort((a, b) => compareRanks(a.position, b.position)),
+            vars.overTaskId,
+          )
+    mutation.mutate({ ...vars, position }, options)
+  }
+
+  return { ...mutation, mutate }
 }
