@@ -11,8 +11,10 @@ import { errorResponse, parseBody, requireUser } from './-helpers'
  * DELETE -> `{ ok: true }`
  */
 
+const taskIdSchema = z.string().uuid()
+
 const patchTaskSchema = z.object({
-  title: z.string().min(1).max(500).optional(),
+  title: z.string().trim().min(1).max(500).optional(),
   notes: z.string().optional(),
   recurrence_rule: z
     .enum(['daily', 'weekdays', 'weekly', 'monthly'])
@@ -21,12 +23,26 @@ const patchTaskSchema = z.object({
   completed: z.boolean().optional(),
 })
 
+/** Validate params.taskId as a UUID; returns a 400 Response on failure. */
+function validateTaskId(taskId: string): Response | null {
+  const result = taskIdSchema.safeParse(taskId)
+  if (!result.success) {
+    return Response.json(
+      { error: 'Invalid task ID (expected UUID)' },
+      { status: 400 },
+    )
+  }
+  return null
+}
+
 export const Route = createFileRoute('/api/v1/tasks/$taskId')({
   server: {
     handlers: {
       GET: async ({ request, params }) => {
         const auth = await requireUser(request)
         if ('response' in auth) return auth.response
+        const invalid = validateTaskId(params.taskId)
+        if (invalid) return invalid
         try {
           const task = await tasksService.getTask(params.taskId, auth.user.id)
           return Response.json({ task })
@@ -38,6 +54,8 @@ export const Route = createFileRoute('/api/v1/tasks/$taskId')({
       PATCH: async ({ request, params }) => {
         const auth = await requireUser(request)
         if ('response' in auth) return auth.response
+        const invalid = validateTaskId(params.taskId)
+        if (invalid) return invalid
         const body = await parseBody(request, patchTaskSchema)
         if ('response' in body) return body.response
 
@@ -87,6 +105,8 @@ export const Route = createFileRoute('/api/v1/tasks/$taskId')({
       DELETE: async ({ request, params }) => {
         const auth = await requireUser(request)
         if ('response' in auth) return auth.response
+        const invalid = validateTaskId(params.taskId)
+        if (invalid) return invalid
         try {
           await tasksService.deleteTask(params.taskId, auth.user.id)
           return Response.json({ ok: true })

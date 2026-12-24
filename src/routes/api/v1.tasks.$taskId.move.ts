@@ -12,6 +12,8 @@ import { errorResponse, parseBody, requireUser } from './-helpers'
  *       -> `{ task: TaskDTO }`
  */
 
+const taskIdSchema = z.string().uuid()
+
 const moveTaskSchema = z.object({
   scheduled_date: z
     .string()
@@ -31,6 +33,15 @@ export const Route = createFileRoute('/api/v1/tasks/$taskId/move')({
       PATCH: async ({ request, params }) => {
         const auth = await requireUser(request)
         if ('response' in auth) return auth.response
+
+        const taskIdResult = taskIdSchema.safeParse(params.taskId)
+        if (!taskIdResult.success) {
+          return Response.json(
+            { error: 'Invalid task ID (expected UUID)' },
+            { status: 400 },
+          )
+        }
+
         const body = await parseBody(request, moveTaskSchema)
         if ('response' in body) return body.response
 
