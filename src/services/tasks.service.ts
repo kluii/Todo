@@ -23,6 +23,9 @@ import { badRequest, notFound } from './errors'
  * a new task is spawned on the next valid occurrence date.
  */
 
+/** A database client or transaction — anything that can query tables. */
+type DbOrTx = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>
+
 /** Convert a database row to a TaskDTO. */
 function toTaskDTO(row: typeof tasks.$inferSelect): TaskDTO {
   return {
@@ -43,10 +46,11 @@ function toTaskDTO(row: typeof tasks.$inferSelect): TaskDTO {
 
 /** Fetch a single task owned by `userId`. Throws 404 when not found. */
 async function getOwnedTask(
+  dbOrTx: DbOrTx,
   taskId: string,
   userId: string,
 ): Promise<typeof tasks.$inferSelect> {
-  const rows = await db
+  const rows = await dbOrTx
     .select()
     .from(tasks)
     .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)))
@@ -58,10 +62,11 @@ async function getOwnedTask(
 
 /** Compute the next position rank at the end of a given day's list. */
 async function nextPositionForDate(
+  dbOrTx: DbOrTx,
   userId: string,
   scheduledDate: string,
 ): Promise<string> {
-  const rows = await db
+  const rows = await dbOrTx
     .select({ position: tasks.position })
     .from(tasks)
     .where(
@@ -117,7 +122,7 @@ export async function getTask(
   taskId: string,
   userId: string,
 ): Promise<TaskDTO> {
-  const row = await getOwnedTask(taskId, userId)
+  const row = await getOwnedTask(db, taskId, userId)
   return toTaskDTO(row)
 }
 
@@ -157,7 +162,7 @@ export async function createTask(
     }
     position = input.position
   } else {
-    position = await nextPositionForDate(userId, input.scheduledDate)
+    position = await nextPositionForDate(db, userId, input.scheduledDate)
   }
 
   const now = new Date()
@@ -204,7 +209,7 @@ export async function updateTask(
   userId: string,
   input: UpdateTaskInput,
 ): Promise<TaskDTO> {
-  const existing = await getOwnedTask(taskId, userId)
+  const existing = await getOwnedTask(db, taskId, userId)
 
   const updates: Partial<typeof tasks.$inferInsert> = {
     updatedAt: new Date(),
@@ -250,6 +255,11 @@ export async function updateTask(
  * and recurrence rule. The operation is idempotent: completing an already-
  * completed task does not spawn a duplicate.
  *
+ * The conditional UPDATE (`WHERE completed = <prior state>`) and the
+ * recurring spawn run inside a single DB transaction. If a concurrent
+ * request already flipped the state, the UPDATE matches zero rows and we
+ * return the current state without spawning a duplicate occurrence.
+ *
  * @param taskId - The task to update.
  * @param userId - The owning user.
  * @param completed - The new completion state.
@@ -260,69 +270,91 @@ export async function completeTask(
   userId: string,
   completed: boolean,
 ): Promise<TaskDTO> {
-  const existing = await getOwnedTask(taskId, userId)
   const now = new Date()
 
-  // Idempotency: if the state is already what we want, do nothing.
-  if (existing.completed === completed) {
-    return toTaskDTO(existing)
-  }
+  const result = await db.transaction(async (tx) => {
+    const existing = await getOwnedTask(tx, taskId, userId)
 
-  const rows = await db
-    .update(tasks)
-    .set({
-      completed,
-      completedAt: completed ? now : null,
-      updatedAt: now,
-    })
-    .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)))
-    .returning()
+    // Idempotency: if the state is already what we want, do nothing.
+    if (existing.completed === completed) {
+      return { task: toTaskDTO(existing), spawned: null as TaskDTO | null }
+    }
 
-  const task = toTaskDTO(rows[0])
+    // Conditional UPDATE: only succeed if the row is still in the prior
+    // state. A concurrent request that already flipped it matches zero rows.
+    const rows = await tx
+      .update(tasks)
+      .set({
+        completed,
+        completedAt: completed ? now : null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(tasks.id, taskId),
+          eq(tasks.userId, userId),
+          eq(tasks.completed, !completed),
+        ),
+      )
+      .returning()
+
+    if (rows.length === 0) {
+      // Lost the race — re-read current state and return without spawning.
+      const current = await getOwnedTask(tx, taskId, userId)
+      return { task: toTaskDTO(current), spawned: null as TaskDTO | null }
+    }
+
+    const task = toTaskDTO(rows[0])
+    let spawned: TaskDTO | null = null
+
+    // Spawn the next occurrence when completing a recurring task.
+    if (completed && existing.recurrenceRule) {
+      const nextDate = nextOccurrence(
+        existing.scheduledDate,
+        existing.recurrenceRule as RecurrenceRule,
+      )
+      const nextPosition = await nextPositionForDate(tx, userId, nextDate)
+
+      const inserted = await tx
+        .insert(tasks)
+        .values({
+          userId,
+          title: existing.title,
+          notes: existing.notes,
+          scheduledDate: nextDate,
+          position: nextPosition,
+          recurrenceRule: existing.recurrenceRule,
+          createdViaMcp: existing.createdViaMcp,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning()
+
+      spawned = toTaskDTO(inserted[0])
+    }
+
+    return { task, spawned }
+  })
 
   await publishUserEvent(userId, {
     type: completed ? 'task.completed' : 'task.uncompleted',
     at: now.toISOString(),
-    data: { taskId: task.id, scheduledDate: task.scheduledDate },
+    data: { taskId: result.task.id, scheduledDate: result.task.scheduledDate },
   })
 
-  // Spawn the next occurrence when completing a recurring task.
-  if (completed && existing.recurrenceRule) {
-    const nextDate = nextOccurrence(
-      existing.scheduledDate,
-      existing.recurrenceRule as RecurrenceRule,
-    )
-    const nextPosition = await nextPositionForDate(userId, nextDate)
-
-    const spawned = await db
-      .insert(tasks)
-      .values({
-        userId,
-        title: existing.title,
-        notes: existing.notes,
-        scheduledDate: nextDate,
-        position: nextPosition,
-        recurrenceRule: existing.recurrenceRule,
-        createdViaMcp: existing.createdViaMcp,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning()
-
-    const spawnedTask = toTaskDTO(spawned[0])
-
+  if (result.spawned) {
     await publishUserEvent(userId, {
       type: 'task.created',
       at: now.toISOString(),
       data: {
-        taskId: spawnedTask.id,
-        scheduledDate: spawnedTask.scheduledDate,
-        spawnedFrom: task.id,
+        taskId: result.spawned.id,
+        scheduledDate: result.spawned.scheduledDate,
+        spawnedFrom: result.task.id,
       },
     })
   }
 
-  return task
+  return result.task
 }
 
 
@@ -346,7 +378,7 @@ export async function moveTask(
   userId: string,
   input: MoveTaskInput,
 ): Promise<TaskDTO> {
-  const existing = await getOwnedTask(taskId, userId)
+  const existing = await getOwnedTask(db, taskId, userId)
 
   const targetDate = input.scheduledDate ?? existing.scheduledDate
   if (!isValidDateString(targetDate)) {
@@ -363,10 +395,10 @@ export async function moveTask(
   } else if (input.afterTaskId || input.beforeTaskId) {
     // Compute rank relative to sibling tasks on the target date.
     const afterRow = input.afterTaskId
-      ? await getOwnedTask(input.afterTaskId, userId)
+      ? await getOwnedTask(db, input.afterTaskId, userId)
       : null
     const beforeRow = input.beforeTaskId
-      ? await getOwnedTask(input.beforeTaskId, userId)
+      ? await getOwnedTask(db, input.beforeTaskId, userId)
       : null
 
     position = rankBetween(
@@ -375,7 +407,7 @@ export async function moveTask(
     )
   } else if (input.scheduledDate && input.scheduledDate !== existing.scheduledDate) {
     // Moving to a different day with no position info — append to end.
-    position = await nextPositionForDate(userId, targetDate)
+    position = await nextPositionForDate(db, userId, targetDate)
   } else {
     // No change requested.
     position = existing.position
@@ -417,7 +449,7 @@ export async function deleteTask(
   taskId: string,
   userId: string,
 ): Promise<void> {
-  const existing = await getOwnedTask(taskId, userId)
+  const existing = await getOwnedTask(db, taskId, userId)
 
   await db
     .delete(tasks)

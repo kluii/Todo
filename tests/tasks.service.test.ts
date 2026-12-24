@@ -1,15 +1,21 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 
 // Mock the database layer before importing the tasks service.
-vi.mock('~/db', () => ({
-  db: {
+vi.mock('~/db', () => {
+  const mockDb = {
     select: vi.fn(),
     insert: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
-  },
-  sql: vi.fn(),
-}))
+    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback(mockDb),
+    ),
+  }
+  return {
+    db: mockDb,
+    sql: vi.fn(),
+  }
+})
 
 // Mock the events service to avoid LISTEN/NOTIFY connections.
 vi.mock('~/services/events.service', () => ({
@@ -26,6 +32,7 @@ const mockDb = db as unknown as {
   insert: ReturnType<typeof vi.fn>
   update: ReturnType<typeof vi.fn>
   delete: ReturnType<typeof vi.fn>
+  transaction: ReturnType<typeof vi.fn>
 }
 
 /**
