@@ -8,7 +8,7 @@
  *
  * - `dist/client/*` is served directly when the request path matches a file.
  * - Everything else is forwarded to the SSR/MCP fetch handler.
- * - Responses are streamed, so Server-Sent Events (`/api/boards/:id/events`)
+ * - Responses are streamed, so Server-Sent Events (`/api/v1/events`)
  *   reach the client without buffering.
  *
  * Listens on `HOST` (default `0.0.0.0`) and `PORT` (default `3003`).
@@ -183,7 +183,7 @@ const server = createServer(async (req, res) => {
     // Status and headers may already be on the wire when a stream fails
     // midway; appending a JSON error then would corrupt the response.
     if (res.headersSent) {
-      res.end()
+      res.destroy()
       return
     }
     res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' })

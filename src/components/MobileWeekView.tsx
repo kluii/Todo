@@ -105,7 +105,7 @@ export function MobileWeekView({
           <button
             type="button"
             onClick={() => onWeekChange(getWeekDays(today)[0])}
-            className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] transition-colors"
+            className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] transition-colors"
           >
             Today
           </button>
@@ -152,7 +152,7 @@ export function MobileWeekView({
                   >
                     {formatDayNumber(date)}
                   </span>
-                  <span className="text-sm font-semibold uppercase tracking-wide text-[var(--color-fg)]">
+                  <span className="text-sm font-semibold text-[var(--color-fg)]">
                     {WEEKDAY_LONG[idx]}
                   </span>
                 </div>

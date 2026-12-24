@@ -141,5 +141,7 @@ export async function revokeUserApiKey(
 
   if (!rows[0]) throw notFound('API key not found')
 
-  await db.delete(apikey).where(eq(apikey.id, keyId))
+  await db
+    .delete(apikey)
+    .where(and(eq(apikey.id, keyId), eq(apikey.referenceId, user.id)))
 }
