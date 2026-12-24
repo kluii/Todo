@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  filterPastDays,
   getWeekStart,
   getWeekDays,
   shiftWeek,
@@ -38,6 +39,29 @@ describe('getWeekDays', () => {
     const days = getWeekDays('2026-12-28')
     expect(days[0]).toBe('2026-12-28')
     expect(days[6]).toBe('2027-01-03')
+  })
+})
+
+describe('filterPastDays', () => {
+  const currentWeek = getWeekDays('2026-12-21')
+
+  it('hides days before today in the current week', () => {
+    expect(filterPastDays(currentWeek, '2026-12-23')).toEqual(
+      currentWeek.slice(2),
+    )
+  })
+
+  it('shows all 7 days in a future week', () => {
+    const futureWeek = getWeekDays('2026-12-28')
+    expect(filterPastDays(futureWeek, '2026-12-23')).toEqual(futureWeek)
+    expect(filterPastDays(futureWeek, '2026-12-23')).toHaveLength(7)
+  })
+
+  it('reveals all 7 days when showPastDays is true', () => {
+    expect(filterPastDays(currentWeek, '2026-12-23', true)).toEqual(
+      currentWeek,
+    )
+    expect(filterPastDays(currentWeek, '2026-12-23', true)).toHaveLength(7)
   })
 })
 

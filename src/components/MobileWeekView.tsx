@@ -7,7 +7,7 @@
  * (Tomorrow, Move to date, Move up, Move down, Delete) instead.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
@@ -15,6 +15,8 @@ import {
   ArrowUp,
   ArrowDown,
   CalendarDays,
+  Eye,
+  EyeOff,
   Trash2,
   X,
 } from 'lucide-react'
@@ -22,6 +24,7 @@ import { AddTaskInput } from '~/components/AddTaskInput'
 import { TaskCard } from '~/components/TaskCard'
 import { ConfirmDialog } from '~/components/Modal'
 import {
+  filterPastDays,
   formatDayNumber,
   formatWeekRange,
   getWeekDays,
@@ -70,6 +73,19 @@ export function MobileWeekView({
   const [datePickerTask, setDatePickerTask] = useState<TaskDTO | null>(null)
   const [pickerDate, setPickerDate] = useState('')
   const [deleteTask, setDeleteTask] = useState<TaskDTO | null>(null)
+  const [showPastDays, setShowPastDays] = useState(false)
+
+  useEffect(() => {
+    setShowPastDays(false)
+  }, [weekStart])
+
+  const pastDayCount = days.filter((date) => date < today).length
+  const visibleDays = filterPastDays(days, today, showPastDays)
+
+  const changeWeek = (newWeekStart: string) => {
+    setShowPastDays(false)
+    onWeekChange(newWeekStart)
+  }
 
   const tasksByDay = (date: string) =>
     tasks
@@ -95,7 +111,7 @@ export function MobileWeekView({
       <div className="sticky top-14 z-30 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg)]/95 backdrop-blur-md px-4 py-2.5">
         <button
           type="button"
-          onClick={() => onWeekChange(shiftWeek(weekStart, -1))}
+          onClick={() => changeWeek(shiftWeek(weekStart, -1))}
           className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-fg-muted)] hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)] transition-colors"
           aria-label="Previous week"
         >
@@ -104,7 +120,7 @@ export function MobileWeekView({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => onWeekChange(getWeekDays(today)[0])}
+            onClick={() => changeWeek(getWeekDays(today)[0])}
             className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] transition-colors"
           >
             Today
@@ -115,7 +131,7 @@ export function MobileWeekView({
         </div>
         <button
           type="button"
-          onClick={() => onWeekChange(shiftWeek(weekStart, 1))}
+          onClick={() => changeWeek(shiftWeek(weekStart, 1))}
           className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-fg-muted)] hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)] transition-colors"
           aria-label="Next week"
         >
@@ -125,11 +141,27 @@ export function MobileWeekView({
 
       {/* Day sections */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        {days.map((date, idx) => {
+        {pastDayCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowPastDays((show) => !show)}
+            aria-pressed={showPastDays}
+            className="mx-auto flex min-h-9 items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-sm font-medium text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)] transition-colors"
+          >
+            {showPastDays ? (
+              <EyeOff size={16} aria-hidden="true" />
+            ) : (
+              <Eye size={16} aria-hidden="true" />
+            )}
+            {showPastDays ? 'Hide past days' : `Show past days (${pastDayCount})`}
+          </button>
+        )}
+        {visibleDays.map((date) => {
           const dayTasks = tasksByDay(date)
           const completedCount = dayTasks.filter((t) => t.completed).length
           const isToday = date === today
           const parsed = parseDateString(date)
+          const idx = (parsed.getUTCDay() + 6) % 7
 
           return (
             <section

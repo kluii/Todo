@@ -70,6 +70,18 @@ export function getWeekDays(monday: string): string[] {
 }
 
 /**
+ * Return the days visible in the mobile week view.
+ * ISO date strings compare chronologically, and today stays visible.
+ */
+export function filterPastDays(
+  days: string[],
+  today: string,
+  showPastDays = false,
+): string[] {
+  return showPastDays ? days : days.filter((date) => date >= today)
+}
+
+/**
  * Shift a week start by `weeks` (positive = forward, negative = back).
  */
 export function shiftWeek(monday: string, weeks: number): string {
