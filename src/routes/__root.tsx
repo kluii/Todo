@@ -9,6 +9,7 @@ import {
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import appCss from '~/styles/app.css?url'
 import { themeInitScript } from '~/hooks/use-theme'
+import { ToastProvider } from '~/components/Toast'
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -44,9 +45,11 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext()
   return (
     <QueryClientProvider client={queryClient}>
-      <RootDocument>
-        <Outlet />
-      </RootDocument>
+      <ToastProvider>
+        <RootDocument>
+          <Outlet />
+        </RootDocument>
+      </ToastProvider>
     </QueryClientProvider>
   )
 }
