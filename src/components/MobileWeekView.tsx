@@ -141,21 +141,6 @@ export function MobileWeekView({
 
       {/* Day sections */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        {pastDayCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowPastDays((show) => !show)}
-            aria-pressed={showPastDays}
-            className="mx-auto flex min-h-9 items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-sm font-medium text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)] transition-colors"
-          >
-            {showPastDays ? (
-              <EyeOff size={16} aria-hidden="true" />
-            ) : (
-              <Eye size={16} aria-hidden="true" />
-            )}
-            {showPastDays ? 'Hide past days' : `Show past days (${pastDayCount})`}
-          </button>
-        )}
         {visibleDays.map((date) => {
           const dayTasks = tasksByDay(date)
           const completedCount = dayTasks.filter((t) => t.completed).length
@@ -221,6 +206,23 @@ export function MobileWeekView({
             </section>
           )
         })}
+        {pastDayCount > 0 && (
+          <div className="flex justify-center py-3">
+            <button
+              type="button"
+              onClick={() => setShowPastDays((show) => !show)}
+              aria-pressed={showPastDays}
+              className="flex items-center gap-1.5 text-xs text-[var(--color-muted)] hover:text-[var(--color-fg)] transition-colors"
+            >
+              {showPastDays ? (
+                <EyeOff size={14} aria-hidden="true" />
+              ) : (
+                <Eye size={14} aria-hidden="true" />
+              )}
+              {showPastDays ? 'Hide past days' : `Show past days (${pastDayCount})`}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Quick-action menu */}
