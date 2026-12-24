@@ -17,6 +17,7 @@ import {
   Repeat1,
   CalendarDays,
   CalendarRange,
+  MoreVertical,
 } from 'lucide-react'
 import type { TaskDTO, RecurrenceRule } from '~/types/todo'
 
@@ -120,6 +121,7 @@ export function TaskCard({
           e.stopPropagation()
           onToggle(task)
         }}
+        onKeyDown={(e) => e.stopPropagation()}
         aria-label={task.completed ? 'Mark as not completed' : 'Mark as completed'}
         aria-pressed={task.completed}
         className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
@@ -182,20 +184,11 @@ export function TaskCard({
             e.stopPropagation()
             onQuickAction(task)
           }}
+          onKeyDown={(e) => e.stopPropagation()}
           className="mt-0.5 shrink-0 rounded-md p-1 text-[var(--color-muted)] hover:text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] transition-colors"
           aria-label="Task actions"
         >
-          <svg
-            width={16}
-            height={16}
-            viewBox="0 0 16 16"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <circle cx={8} cy={3} r={1.5} />
-            <circle cx={8} cy={8} r={1.5} />
-            <circle cx={8} cy={13} r={1.5} />
-          </svg>
+          <MoreVertical size={16} />
         </button>
       )}
     </div>
