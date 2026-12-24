@@ -7,8 +7,8 @@
 /** Maximum decoded byte size for an uploaded avatar (512 KB). */
 export const MAX_AVATAR_BYTES = 512 * 1024
 
-/** Allowed MIME type prefixes. */
-const ALLOWED_MIME_PREFIXES = ['image/png', 'image/jpeg', 'image/webp'] as const
+/** Allowed MIME types (exact match). */
+const ALLOWED_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
 
 /** Magic byte signatures for each allowed format. */
 const MAGIC_BYTES: Record<string, number[]> = {
@@ -29,10 +29,11 @@ export interface AvatarValidationResult {
  *
  * Checks:
  * 1. Format is `data:<mime>;base64,<payload>`
- * 2. MIME type is one of image/png, image/jpeg, image/webp
- * 3. Base64 payload decodes cleanly
- * 4. Decoded byte size <= 512 KB
- * 5. Magic bytes match the declared MIME type
+ * 2. MIME type is exactly one of image/png, image/jpeg, image/webp
+ * 3. Base64 payload length is within bounds BEFORE decoding (pre-decode guard)
+ * 4. Base64 payload decodes cleanly
+ * 5. Decoded byte size <= 512 KB
+ * 6. Magic bytes match the declared MIME type
  *
  * @param dataUrl - The data URL string to validate.
  * @returns Validation result with error message on failure.
@@ -49,15 +50,24 @@ export function validateAvatarDataUrl(dataUrl: string): AvatarValidationResult {
   }
 
   const [, mimeType, base64Payload] = match
+  const normalizedMime = mimeType.toLowerCase()
 
-  // Check MIME type allowlist.
-  const isAllowed = ALLOWED_MIME_PREFIXES.some((prefix) =>
-    mimeType.toLowerCase().startsWith(prefix),
-  )
-  if (!isAllowed) {
+  // Check MIME type allowlist — exact equality, not prefix matching.
+  if (!(ALLOWED_MIME_TYPES as readonly string[]).includes(normalizedMime)) {
     return {
       valid: false,
       error: `Unsupported image type: ${mimeType}. Only PNG, JPEG, and WebP are allowed.`,
+    }
+  }
+
+  // Pre-decode size guard: base64 inflates by ~4/3. Reject payloads that
+  // cannot possibly decode to <= MAX_AVATAR_BYTES before calling atob().
+  // +4 accounts for padding characters.
+  const maxBase64Length = Math.ceil((MAX_AVATAR_BYTES * 4) / 3) + 4
+  if (base64Payload.length > maxBase64Length) {
+    return {
+      valid: false,
+      error: `Image too large (max ${MAX_AVATAR_BYTES} bytes)`,
     }
   }
 
@@ -86,19 +96,17 @@ export function validateAvatarDataUrl(dataUrl: string): AvatarValidationResult {
   }
 
   // Verify magic bytes.
-  const normalizedMime = mimeType.toLowerCase()
-
-  if (normalizedMime.startsWith('image/png')) {
+  if (normalizedMime === 'image/png') {
     const magic = MAGIC_BYTES['image/png']
     if (!matchesMagicBytes(bytes, magic)) {
       return { valid: false, error: 'PNG magic bytes mismatch' }
     }
-  } else if (normalizedMime.startsWith('image/jpeg')) {
+  } else if (normalizedMime === 'image/jpeg') {
     const magic = MAGIC_BYTES['image/jpeg']
     if (!matchesMagicBytes(bytes, magic)) {
       return { valid: false, error: 'JPEG magic bytes mismatch' }
     }
-  } else if (normalizedMime.startsWith('image/webp')) {
+  } else if (normalizedMime === 'image/webp') {
     // WebP: RIFF....WEBP — check RIFF at offset 0 and WEBP at offset 8.
     if (bytes.length < 12) {
       return { valid: false, error: 'WebP payload too short' }
