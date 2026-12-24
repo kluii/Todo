@@ -28,6 +28,9 @@ export const Route = createFileRoute('/api/v1/events')({
         const userId = auth.user.id
         const encoder = new TextEncoder()
 
+        // Hoisted so cancel() can invoke cleanup even though start() is async.
+        let cleanupFn: () => void = () => {}
+
         const stream = new ReadableStream<Uint8Array>({
           async start(controller) {
             // `closed` tracks whether the controller can still accept enqueues.
@@ -55,6 +58,7 @@ export const Route = createFileRoute('/api/v1/events')({
               closed = true
               if (heartbeat) clearInterval(heartbeat)
               unsubscribe?.()
+              request.signal.removeEventListener('abort', cleanup)
               try {
                 controller.close()
               } catch {
@@ -62,9 +66,8 @@ export const Route = createFileRoute('/api/v1/events')({
               }
             }
 
-            // Define cancel() on the stream so serve.mjs reader.cancel()
-            // triggers cleanup even if the abort signal never fires.
-            const cancel = () => cleanup()
+            // Expose cleanup to the stream's cancel() callback.
+            cleanupFn = cleanup
 
             // If the request was already aborted before we started, bail out.
             if (request.signal.aborted) {
@@ -98,9 +101,8 @@ export const Route = createFileRoute('/api/v1/events')({
           },
           cancel() {
             // Stream cancelled by the consumer (e.g. serve.mjs reader.cancel()
-            // on client disconnect). The abort listener handles cleanup via
-            // request.signal, but if the signal never fires we still need to
-            // stop the heartbeat and unsubscribe.
+            // on client disconnect). Run the same cleanup as the abort path.
+            cleanupFn()
           },
         })
 
