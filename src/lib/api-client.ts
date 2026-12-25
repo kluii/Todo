@@ -88,6 +88,15 @@ export async function getMe(): Promise<UserDTO> {
   return user
 }
 
+/** PATCH /api/me — update profile fields (display name). */
+export async function updateMe(patch: { name?: string }): Promise<UserDTO> {
+  const { user } = await request<{ user: UserDTO }>('/api/me', {
+    method: 'PATCH',
+    body: patch,
+  })
+  return user
+}
+
 /** POST /api/me/avatar — upload a custom profile picture (data URL). */
 export async function uploadAvatar(dataUrl: string): Promise<UserDTO> {
   const { user } = await request<{ user: UserDTO }>('/api/me/avatar', {

@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '~/db'
 import { user as userTable } from '~/db/schema'
 import type { ResolvedUser, UserDTO } from '~/types/todo'
-import { notFound } from './errors'
+import { badRequest, notFound } from './errors'
 
 /**
  * User service — manages the authenticated user's own profile.
@@ -29,6 +29,32 @@ export async function getMe(user: ResolvedUser): Promise<UserDTO> {
     image: row.image,
     createdAt: row.createdAt.toISOString(),
   }
+}
+
+/**
+ * Update the current user's profile fields.
+ *
+ * @param user - The authenticated caller.
+ * @param input - Fields to update; `name` is trimmed and must be non-empty.
+ * @returns The updated user DTO.
+ */
+export async function updateMe(
+  user: ResolvedUser,
+  input: { name?: string },
+): Promise<UserDTO> {
+  const updates: Partial<typeof userTable.$inferInsert> = {
+    updatedAt: new Date(),
+  }
+
+  if (input.name !== undefined) {
+    const name = input.name.trim()
+    if (!name) throw badRequest('Name cannot be empty')
+    updates.name = name
+  }
+
+  await db.update(userTable).set(updates).where(eq(userTable.id, user.id))
+
+  return getMe(user)
 }
 
 /**
