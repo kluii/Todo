@@ -241,7 +241,12 @@ export const auth = betterAuth({
   }),
 
   emailAndPassword: {
-    enabled: true,
+    /**
+     * Disabled at the API level when Klui Auth SSO is enabled — prevents
+     * local email signup/signin bypass. When SSO is not configured, email
+     * + password auth remains fully enabled.
+     */
+    enabled: !kluiAuth.enabled,
     /** Signup collects display name, email, and password. */
     requireEmailVerification: false,
     minPasswordLength: 10,
