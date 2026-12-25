@@ -229,6 +229,15 @@ export const auth = betterAuth({
   baseURL: BETTER_AUTH_URL,
   secret: BETTER_AUTH_SECRET,
 
+  advanced: {
+    /**
+     * Unique cookie prefix so Todo's session cookie never collides with
+     * Klui Auth or Klui Board cookies when multiple Klui apps are tested
+     * on the same LAN IP across different ports.
+     */
+    cookiePrefix: 'klui-todo',
+  },
+
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema: {
