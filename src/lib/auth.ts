@@ -2,6 +2,7 @@ import { betterAuth, APIError } from 'better-auth'
 import { createAuthMiddleware } from 'better-auth/api'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
+import { genericOAuth } from 'better-auth/plugins'
 import { apiKey } from '@better-auth/api-key'
 import { sql as drizzleSql } from 'drizzle-orm'
 import postgres from 'postgres'
@@ -9,6 +10,11 @@ import { db } from '~/db'
 import * as schema from '~/db/schema'
 import { assertPassword } from '~/lib/password'
 import { validateAvatarDataUrl } from '~/lib/avatar-upload'
+import {
+  getKluiAuthConfig,
+  buildDiscoveryUrl,
+  mapKluiAuthProfile,
+} from '~/lib/klui-auth'
 
 /**
  * Runtime feature flags read from the environment.
@@ -194,12 +200,20 @@ const passwordPolicyMiddleware = createAuthMiddleware(async (ctx) => {
 })
 
 /**
+ * Klui Auth OIDC SSO configuration, resolved once at module load.
+ * When all three env vars are set, the genericOAuth plugin is registered
+ * and email/password auth remains enabled for local API key compatibility.
+ */
+const kluiAuth = getKluiAuthConfig(process.env)
+
+/**
  * Better Auth server instance.
  *
  * Configures:
  * - Email + password authentication (signup collects name, email, password)
  * - Drizzle adapter backed by PostgreSQL
  * - API key plugin for programmatic access
+ * - Optional Klui Auth OIDC SSO via genericOAuth (when env vars are set)
  * - TanStack Start cookie integration (must be the last plugin)
  * - First-user-admin promotion via `databaseHooks.user.create.before`
  * - `ALLOW_SIGNUP` enforcement in the same hook
@@ -318,6 +332,33 @@ export const auth = betterAuth({
         timeWindow: 60_000,
         maxRequests: 100,
       },
+    }),
+    /**
+     * Klui Auth OIDC SSO via genericOAuth.
+     *
+     * The plugin is always registered so the client-side types include
+     * `signIn.oauth2`. When SSO is not configured, the config array is
+     * empty and no provider is active.
+     *
+     * `overrideUserInfo` keeps name, email, and avatar synced on every login.
+     */
+    genericOAuth({
+      config:
+        kluiAuth.enabled && kluiAuth.issuer && kluiAuth.clientId && kluiAuth.clientSecret
+          ? [
+              {
+                providerId: 'klui',
+                clientId: kluiAuth.clientId,
+                clientSecret: kluiAuth.clientSecret,
+                discoveryUrl: buildDiscoveryUrl(kluiAuth.issuer) ?? undefined,
+                scopes: ['openid', 'profile', 'email'],
+                pkce: true,
+                overrideUserInfo: true,
+                mapProfileToUser: (profile) =>
+                  mapKluiAuthProfile(profile, kluiAuth.issuer!),
+              },
+            ]
+          : [],
     }),
     /** Must be the last plugin — handles cookie setting for TanStack Start. */
     tanstackStartCookies(),
