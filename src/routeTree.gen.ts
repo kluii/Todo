@@ -23,6 +23,7 @@ import { Route as ApiKeysKeyIdRouteImport } from './routes/api/keys.$keyId'
 import { Route as ApiMeAvatarRouteImport } from './routes/api/me.avatar'
 import { Route as ApiV1EventsRouteImport } from './routes/api/v1.events'
 import { Route as ApiV1TasksRouteImport } from './routes/api/v1.tasks'
+import { Route as ApiV1WidgetRouteImport } from './routes/api/v1.widget'
 import { Route as ApiV1TasksTaskIdRouteImport } from './routes/api/v1.tasks.$taskId'
 import { Route as ApiV1TasksTaskIdMoveRouteImport } from './routes/api/v1.tasks.$taskId.move'
 
@@ -96,6 +97,11 @@ const ApiV1TasksRoute = ApiV1TasksRouteImport.update({
   path: '/api/v1/tasks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1WidgetRoute = ApiV1WidgetRouteImport.update({
+  id: '/api/v1/widget',
+  path: '/api/v1/widget',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1TasksTaskIdRoute = ApiV1TasksTaskIdRouteImport.update({
   id: '/$taskId',
   path: '/$taskId',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/api/me/avatar': typeof ApiMeAvatarRoute
   '/api/v1/events': typeof ApiV1EventsRoute
   '/api/v1/tasks': typeof ApiV1TasksRouteWithChildren
+  '/api/v1/widget': typeof ApiV1WidgetRoute
   '/api/v1/tasks/$taskId': typeof ApiV1TasksTaskIdRouteWithChildren
   '/api/v1/tasks/$taskId/move': typeof ApiV1TasksTaskIdMoveRoute
 }
@@ -140,6 +147,7 @@ export interface FileRoutesByTo {
   '/api/me/avatar': typeof ApiMeAvatarRoute
   '/api/v1/events': typeof ApiV1EventsRoute
   '/api/v1/tasks': typeof ApiV1TasksRouteWithChildren
+  '/api/v1/widget': typeof ApiV1WidgetRoute
   '/api/v1/tasks/$taskId': typeof ApiV1TasksTaskIdRouteWithChildren
   '/api/v1/tasks/$taskId/move': typeof ApiV1TasksTaskIdMoveRoute
 }
@@ -159,6 +167,7 @@ export interface FileRoutesById {
   '/api/me/avatar': typeof ApiMeAvatarRoute
   '/api/v1/events': typeof ApiV1EventsRoute
   '/api/v1/tasks': typeof ApiV1TasksRouteWithChildren
+  '/api/v1/widget': typeof ApiV1WidgetRoute
   '/api/v1/tasks/$taskId': typeof ApiV1TasksTaskIdRouteWithChildren
   '/api/v1/tasks/$taskId/move': typeof ApiV1TasksTaskIdMoveRoute
 }
@@ -179,6 +188,7 @@ export interface FileRouteTypes {
     | '/api/me/avatar'
     | '/api/v1/events'
     | '/api/v1/tasks'
+    | '/api/v1/widget'
     | '/api/v1/tasks/$taskId'
     | '/api/v1/tasks/$taskId/move'
   fileRoutesByTo: FileRoutesByTo
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/api/me/avatar'
     | '/api/v1/events'
     | '/api/v1/tasks'
+    | '/api/v1/widget'
     | '/api/v1/tasks/$taskId'
     | '/api/v1/tasks/$taskId/move'
   id:
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/api/me/avatar'
     | '/api/v1/events'
     | '/api/v1/tasks'
+    | '/api/v1/widget'
     | '/api/v1/tasks/$taskId'
     | '/api/v1/tasks/$taskId/move'
   fileRoutesById: FileRoutesById
@@ -232,6 +244,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiV1EventsRoute: typeof ApiV1EventsRoute
   ApiV1TasksRoute: typeof ApiV1TasksRouteWithChildren
+  ApiV1WidgetRoute: typeof ApiV1WidgetRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -334,6 +347,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1TasksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/widget': {
+      id: '/api/v1/widget'
+      path: '/api/v1/widget'
+      fullPath: '/api/v1/widget'
+      preLoaderRoute: typeof ApiV1WidgetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/tasks/$taskId': {
       id: '/api/v1/tasks/$taskId'
       path: '/$taskId'
@@ -408,6 +428,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiV1EventsRoute: ApiV1EventsRoute,
   ApiV1TasksRoute: ApiV1TasksRouteWithChildren,
+  ApiV1WidgetRoute: ApiV1WidgetRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
