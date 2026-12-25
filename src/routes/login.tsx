@@ -1,6 +1,9 @@
 /**
  * Login page — email + password form with link to Sign Up.
  *
+ * When Klui Auth SSO is enabled (`kluiAuthEnabled`), the local form is
+ * hidden and a "Continuer avec Klui" button is shown instead.
+ *
  * The Sign Up link is hidden when the server reports `allowSignup: false`
  * and at least one user exists. Uses `<form method="post">` with proper
  * autocomplete attributes for password managers.
@@ -30,6 +33,7 @@ function LoginPage() {
     staleTime: 10_000,
   })
 
+  const kluiAuthEnabled = config?.kluiAuthEnabled ?? false
   const showSignupLink = config
     ? config.allowSignup || !config.hasUsers
     : true
@@ -53,6 +57,20 @@ function LoginPage() {
     }
   }
 
+  const handleKluiSignIn = async () => {
+    setError(null)
+    setLoading(true)
+    try {
+      await authClient.signIn.social({
+        provider: 'klui',
+        callbackURL: '/',
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign in failed')
+      setLoading(false)
+    }
+  }
+
   const inputClass =
     'w-full rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-bg)] px-3.5 py-2.5 text-sm text-[var(--color-fg)] placeholder:text-[var(--color-muted)] outline-none focus:border-[var(--color-fg-muted)] transition-colors'
 
@@ -67,87 +85,109 @@ function LoginPage() {
             Klui Todo
           </h1>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
-            Sign in to your account
+            {kluiAuthEnabled
+              ? 'Connectez-vous à votre compte'
+              : 'Sign in to your account'}
           </p>
         </div>
 
-        <form
-          method="post"
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 space-y-4"
-        >
-          {error && (
-            <div className="rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-3 text-sm text-[var(--color-fg)]">
-              {error}
-            </div>
-          )}
-
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
+        {kluiAuthEnabled ? (
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 space-y-4">
+            {error && (
+              <div className="rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-3 text-sm text-[var(--color-fg)]">
+                {error}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={handleKluiSignIn}
+              disabled={loading}
+              className="w-full rounded-lg bg-[var(--color-fg)] px-4 py-2.5 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity"
             >
-              Email
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              required
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={inputClass}
-              placeholder="you@example.com"
-            />
+              {loading ? 'Connexion…' : 'Continuer avec Klui'}
+            </button>
           </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
-              placeholder="••••••••"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-[var(--color-fg)] px-4 py-2.5 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity"
+        ) : (
+          <form
+            method="post"
+            onSubmit={handleSubmit}
+            className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 space-y-4"
           >
-            {loading ? 'Signing in…' : 'Sign In'}
-          </button>
-        </form>
+            {error && (
+              <div className="rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-3 text-sm text-[var(--color-fg)]">
+                {error}
+              </div>
+            )}
 
-        <div className="mt-6 text-center text-sm">
-          {showSignupLink ? (
-            <p className="text-[var(--color-fg-muted)]">
-              No account?{' '}
-              <Link
-                to="/signup"
-                className="font-medium text-[var(--color-fg)] underline underline-offset-4 hover:opacity-80"
+            <div>
+              <label
+                htmlFor="email"
+                className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
               >
-                Sign up
-              </Link>
-            </p>
-          ) : (
-            <p className="text-[var(--color-muted)]">
-              Sign ups are disabled by the server administrator.
-            </p>
-          )}
-        </div>
+                Email
+              </label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                required
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={inputClass}
+                placeholder="you@example.com"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="password"
+                className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
+              >
+                Password
+              </label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={inputClass}
+                placeholder="••••••••"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-lg bg-[var(--color-fg)] px-4 py-2.5 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity"
+            >
+              {loading ? 'Signing in…' : 'Sign In'}
+            </button>
+          </form>
+        )}
+
+        {!kluiAuthEnabled && (
+          <div className="mt-6 text-center text-sm">
+            {showSignupLink ? (
+              <p className="text-[var(--color-fg-muted)]">
+                No account?{' '}
+                <Link
+                  to="/signup"
+                  className="font-medium text-[var(--color-fg)] underline underline-offset-4 hover:opacity-80"
+                >
+                  Sign up
+                </Link>
+              </p>
+            ) : (
+              <p className="text-[var(--color-muted)]">
+                Sign ups are disabled by the server administrator.
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </main>
   )
