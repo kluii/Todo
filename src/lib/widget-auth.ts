@@ -38,6 +38,38 @@ export interface WidgetAuthEnv {
 }
 
 /**
+ * Module-level cache of remote JWKS key loaders, keyed by issuer.
+ *
+ * `createRemoteJWKSet` returns a loader that fetches and caches keys from
+ * the JWKS endpoint internally. Creating a new loader per request would
+ * discard that cache and re-fetch JWKS on every widget call, so loaders
+ * are created once per issuer and reused across requests.
+ */
+const jwksCache = new Map<
+  string,
+  ReturnType<typeof createRemoteJWKSet>
+>()
+
+/** Return the cached JWKS loader for an issuer, creating it on first use. */
+function getJwksLoader(issuer: string): ReturnType<typeof createRemoteJWKSet> {
+  let loader = jwksCache.get(issuer)
+  if (!loader) {
+    loader = createRemoteJWKSet(new URL(`${issuer}/api/auth/jwks`))
+    jwksCache.set(issuer, loader)
+  }
+  return loader
+}
+
+/**
+ * Clear the JWKS loader cache. Exported for tests that swap out
+ * `createRemoteJWKSet` between cases — without this, a stale loader from
+ * a previous test would leak into the next one.
+ */
+export function resetWidgetAuthCache(): void {
+  jwksCache.clear()
+}
+
+/**
  * Verify the `Authorization: Bearer <token>` header on a widget request.
  *
  * Returns null when SSO is not configured, the header is missing/malformed,
@@ -64,8 +96,7 @@ export async function verifyWidgetRequest(
 
   let payload
   try {
-    const JWKS = createRemoteJWKSet(new URL(`${issuer}/api/auth/jwks`))
-    const verified = await jwtVerify(token, JWKS, {
+    const verified = await jwtVerify(token, getJwksLoader(issuer), {
       issuer: `${issuer}/api/auth`,
       audience: 'klui-todo',
       algorithms: ['EdDSA'],

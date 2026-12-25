@@ -31,7 +31,7 @@ vi.mock('jose', async (importOriginal) => {
 
 import { createRemoteJWKSet } from 'jose'
 import { db } from '~/db'
-import { verifyWidgetRequest } from '~/lib/widget-auth'
+import { verifyWidgetRequest, resetWidgetAuthCache } from '~/lib/widget-auth'
 import {
   buildWidgetResponse,
   buildUnlinkedResponse,
@@ -117,6 +117,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetWidgetAuthCache()
   mockCreateRemoteJWKSet.mockReturnValue(
     createLocalJWKSet({ keys: [publicJwk] }),
   )
@@ -193,6 +194,16 @@ describe('verifyWidgetRequest', () => {
       const token = await signToken({ key: otherPair.privateKey })
       const result = await verifyWidgetRequest(makeRequest(token), TEST_ENV)
       expect(result).toBeNull()
+    })
+
+    it('reuses the cached JWKS loader across calls for the same issuer', async () => {
+      const token = await signToken({ sub: 'user-abc' })
+      mockDb.select.mockReturnValue(makeQuery([{ userId: 'local-user-1' }]))
+
+      await verifyWidgetRequest(makeRequest(token), TEST_ENV)
+      await verifyWidgetRequest(makeRequest(token), TEST_ENV)
+
+      expect(mockCreateRemoteJWKSet).toHaveBeenCalledTimes(1)
     })
   })
 
