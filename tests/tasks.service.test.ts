@@ -25,7 +25,10 @@ vi.mock('~/services/events.service', () => ({
 }))
 
 import { db } from '~/db'
+import { publishUserEvent } from '~/services/events.service'
 import * as tasksService from '~/services/tasks.service'
+
+const mockPublishUserEvent = publishUserEvent as ReturnType<typeof vi.fn>
 
 const mockDb = db as unknown as {
   select: ReturnType<typeof vi.fn>
@@ -189,6 +192,7 @@ describe('tasks.service — completeTask', () => {
     const result = await tasksService.completeTask('task-1', USER_ID, true)
     expect(result.completed).toBe(true)
     expect(mockDb.update).not.toHaveBeenCalled()
+    expect(mockPublishUserEvent).not.toHaveBeenCalled()
   })
 
   it('is idempotent when uncompleting an active task', async () => {
@@ -198,6 +202,42 @@ describe('tasks.service — completeTask', () => {
     const result = await tasksService.completeTask('task-1', USER_ID, false)
     expect(result.completed).toBe(false)
     expect(mockDb.update).not.toHaveBeenCalled()
+    expect(mockPublishUserEvent).not.toHaveBeenCalled()
+  })
+
+  it('does not emit event when the conditional update loses the race', async () => {
+    // First read: task still active. UPDATE matches zero rows (concurrent
+    // request already completed it). Second read: current state is completed.
+    mockDb.select
+      .mockReturnValueOnce(makeQuery([makeTaskRow({ completed: false })]))
+      .mockReturnValueOnce(makeQuery([makeTaskRow({ completed: true })]))
+    mockDb.update.mockReturnValue(makeQuery([]))
+
+    const result = await tasksService.completeTask('task-1', USER_ID, true)
+    expect(result.completed).toBe(true)
+    expect(mockPublishUserEvent).not.toHaveBeenCalled()
+  })
+
+  it('emits task.completed when the state change succeeds', async () => {
+    mockDb.select.mockReturnValue(
+      makeQuery([makeTaskRow({ completed: false })]),
+    )
+    mockDb.update.mockReturnValue(
+      makeQuery([
+        makeTaskRow({
+          completed: true,
+          completedAt: new Date('2025-01-15T00:00:00Z'),
+        }),
+      ]),
+    )
+
+    const result = await tasksService.completeTask('task-1', USER_ID, true)
+    expect(result.completed).toBe(true)
+    expect(mockPublishUserEvent).toHaveBeenCalledTimes(1)
+    expect(mockPublishUserEvent).toHaveBeenCalledWith(
+      USER_ID,
+      expect.objectContaining({ type: 'task.completed' }),
+    )
   })
 })
 

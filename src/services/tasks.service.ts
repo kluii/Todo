@@ -277,7 +277,11 @@ export async function completeTask(
 
     // Idempotency: if the state is already what we want, do nothing.
     if (existing.completed === completed) {
-      return { task: toTaskDTO(existing), spawned: null as TaskDTO | null }
+      return {
+        task: toTaskDTO(existing),
+        spawned: null as TaskDTO | null,
+        changed: false,
+      }
     }
 
     // Conditional UPDATE: only succeed if the row is still in the prior
@@ -301,7 +305,11 @@ export async function completeTask(
     if (rows.length === 0) {
       // Lost the race — re-read current state and return without spawning.
       const current = await getOwnedTask(tx, taskId, userId)
-      return { task: toTaskDTO(current), spawned: null as TaskDTO | null }
+      return {
+        task: toTaskDTO(current),
+        spawned: null as TaskDTO | null,
+        changed: false,
+      }
     }
 
     const task = toTaskDTO(rows[0])
@@ -333,25 +341,27 @@ export async function completeTask(
       spawned = toTaskDTO(inserted[0])
     }
 
-    return { task, spawned }
+    return { task, spawned, changed: true }
   })
 
-  await publishUserEvent(userId, {
-    type: completed ? 'task.completed' : 'task.uncompleted',
-    at: now.toISOString(),
-    data: { taskId: result.task.id, scheduledDate: result.task.scheduledDate },
-  })
-
-  if (result.spawned) {
+  if (result.changed) {
     await publishUserEvent(userId, {
-      type: 'task.created',
+      type: completed ? 'task.completed' : 'task.uncompleted',
       at: now.toISOString(),
-      data: {
-        taskId: result.spawned.id,
-        scheduledDate: result.spawned.scheduledDate,
-        spawnedFrom: result.task.id,
-      },
+      data: { taskId: result.task.id, scheduledDate: result.task.scheduledDate },
     })
+
+    if (result.spawned) {
+      await publishUserEvent(userId, {
+        type: 'task.created',
+        at: now.toISOString(),
+        data: {
+          taskId: result.spawned.id,
+          scheduledDate: result.spawned.scheduledDate,
+          spawnedFrom: result.task.id,
+        },
+      })
+    }
   }
 
   return result.task
