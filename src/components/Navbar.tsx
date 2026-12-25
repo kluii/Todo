@@ -8,12 +8,14 @@
 
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, useQuery } from '@tanstack/react-query'
 import { Moon, Sun, ChevronDown, Settings, LogOut } from 'lucide-react'
 import { useTheme } from '~/hooks/use-theme'
 import { Avatar } from '~/components/Avatar'
 import { KluiLogo } from '~/components/KluiLogo'
 import { authClient } from '~/lib/auth-client'
+import { getConfig } from '~/lib/api-client'
+import { buildEndSessionUrl } from '~/lib/klui-auth'
 import type { UserDTO } from '~/types/todo'
 
 interface NavbarProps {
@@ -44,10 +46,27 @@ export function Navbar({ user, children }: NavbarProps) {
     return () => document.removeEventListener('mousedown', handleClick)
   }, [dropdownOpen])
 
+  const { data: config } = useQuery({
+    queryKey: ['config'],
+    queryFn: getConfig,
+    staleTime: 10_000,
+  })
+
   const handleSignOut = async () => {
     await authClient.signOut()
     // Drop all cached queries so the next user never sees stale data.
     queryClient.clear()
+
+    // When Klui Auth SSO is enabled, also terminate the SSO session.
+    if (config?.kluiAuthEnabled && config.kluiAuthIssuer) {
+      const postLogoutRedirect = `${window.location.origin}/login`
+      window.location.href = buildEndSessionUrl(
+        config.kluiAuthIssuer,
+        postLogoutRedirect,
+      )
+      return
+    }
+
     navigate({ to: '/login' })
   }
 
