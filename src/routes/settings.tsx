@@ -369,13 +369,13 @@ function SettingsPage() {
 
                 {kluiAuthIssuer && (
                   <a
-                    href={kluiAuthIssuer}
+                    href={`${kluiAuthIssuer}/account`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border-strong)] px-4 py-2 text-sm font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] transition-colors"
                   >
                     <ExternalLink size={15} />
-                    Gérer mon profil sur Klui Auth
+                    Gérer mon profil sur Klui
                   </a>
                 )}
               </div>
