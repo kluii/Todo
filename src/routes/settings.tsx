@@ -2,7 +2,8 @@
  * Settings page — profile, avatar, change password, and API keys.
  *
  * Profile: preview current avatar (Winkfold default or custom), upload
- * a custom PNG/JPEG/WebP (<= 512 KB), reset to Winkfold default.
+ * a custom PNG/JPEG/WebP (<= 512 KB), reset to Winkfold default, and edit
+ * the display name.
  *
  * Password: change password form with live strength checklist.
  *
@@ -33,6 +34,7 @@ import { useToast } from '~/components/Toast'
 import { authClient } from '~/lib/auth-client'
 import {
   getMe,
+  updateMe,
   uploadAvatar,
   removeAvatar,
   listApiKeys,
@@ -103,7 +105,9 @@ function SettingsPage() {
     enabled: !!session,
   })
 
-  // Avatar state.
+  // Profile form state.
+  const [displayName, setDisplayName] = useState('')
+  const [profileSaved, setProfileSaved] = useState(false)
   const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false)
 
   // Change password state.
@@ -121,12 +125,35 @@ function SettingsPage() {
   const [copied, setCopied] = useState(false)
   const [revokeKeyId, setRevokeKeyId] = useState<string | null>(null)
 
+  // Sync form on first load of each user only — a background `me`
+  // refetch must not overwrite an in-progress edit.
+  const hydratedForRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (me && hydratedForRef.current !== me.id) {
+      hydratedForRef.current = me.id
+      setDisplayName(me.name)
+    }
+  }, [me])
+
   // Redirect to login when unauthenticated.
   useEffect(() => {
     if (!sessionPending && !session) {
       navigate({ to: '/login' })
     }
   }, [sessionPending, session, navigate])
+
+  const updateMeMutation = useMutation({
+    mutationFn: updateMe,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      toast('Settings saved', 'success')
+      setProfileSaved(true)
+      setTimeout(() => setProfileSaved(false), 2000)
+    },
+    onError: (err) => {
+      toast(err instanceof Error ? err.message : 'Failed to save profile', 'error')
+    },
+  })
 
   const uploadAvatarMutation = useMutation({
     mutationFn: uploadAvatar,
@@ -175,6 +202,12 @@ function SettingsPage() {
   })
 
   if (!sessionPending && !session) return null
+
+  const handleSaveProfile = () => {
+    updateMeMutation.mutate({
+      name: displayName.trim(),
+    })
+  }
 
   const handleAvatarFileChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -280,18 +313,19 @@ function SettingsPage() {
           Settings
         </h1>
 
-        {/* Profile & Avatar */}
+        {/* Profile */}
         <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
           <h2 className="mb-5 text-lg font-semibold text-[var(--color-fg)]">
             Profile
           </h2>
 
           <div className="flex items-start gap-6 flex-wrap">
+            {/* Avatar preview + upload */}
             <div className="flex flex-col items-center gap-3">
               <div className="relative group">
                 <Avatar
                   userId={me?.id ?? ''}
-                  name={me?.name ?? 'User'}
+                  name={displayName || 'User'}
                   email={me?.email}
                   image={me?.image}
                   size={80}
@@ -340,14 +374,51 @@ function SettingsPage() {
               </span>
             </div>
 
-            <div className="flex-1 min-w-[250px] space-y-1">
-              <p className="text-sm font-medium text-[var(--color-fg)]">
-                {me?.name}
-              </p>
-              <p className="text-sm text-[var(--color-fg-muted)]">{me?.email}</p>
-              <p className="text-xs text-[var(--color-muted)] mt-2">
-                {me?.role === 'admin' ? 'Server Admin' : 'User'}
-              </p>
+            {/* Form fields */}
+            <div className="flex-1 min-w-[250px] space-y-4">
+              <div>
+                <label
+                  htmlFor="display-name"
+                  className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
+                >
+                  Display Name
+                </label>
+                <input
+                  id="display-name"
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSaveProfile}
+                  disabled={
+                    updateMeMutation.isPending || !displayName.trim()
+                  }
+                  className="rounded-lg bg-[var(--color-fg)] px-4 py-2 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity"
+                >
+                  {updateMeMutation.isPending ? 'Saving…' : 'Save'}
+                </button>
+                {profileSaved && (
+                  <span className="flex items-center gap-1.5 text-sm text-[var(--color-fg-muted)]">
+                    <Check size={15} />
+                    Saved
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-sm text-[var(--color-fg-muted)]">{me?.email}</p>
+                {me?.role === 'admin' && (
+                  <span className="inline-flex items-center rounded-full border border-[var(--color-border-strong)] px-2 py-0.5 text-xs font-medium text-[var(--color-fg-muted)]">
+                    Server Admin
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </section>
