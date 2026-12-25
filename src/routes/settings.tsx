@@ -3,12 +3,15 @@
  *
  * Profile: preview current avatar (Winkfold default or custom), upload
  * a custom PNG/JPEG/WebP (<= 512 KB), reset to Winkfold default, and edit
- * the display name.
+ * the display name. When Klui Auth SSO is enabled, profile fields are
+ * read-only with a link to manage them at the identity provider.
  *
- * Password: change password form with live strength checklist.
+ * Password: change password form with live strength checklist. Hidden
+ * when Klui Auth SSO is enabled (no local password).
  *
  * API Keys: list keys, create named `klui_...` key (shown once with copy
  * button), revoke key, and show a ready-to-copy MCP JSON config snippet.
+ * Always fully functional regardless of SSO state.
  */
 
 import { useState, useEffect, useRef } from 'react'
@@ -26,6 +29,7 @@ import {
   Key,
   Upload,
   Camera,
+  ExternalLink,
 } from 'lucide-react'
 import { Navbar } from '~/components/Navbar'
 import { Avatar, useWinkfoldStyle } from '~/components/Avatar'
@@ -40,6 +44,7 @@ import {
   listApiKeys,
   createApiKey,
   revokeApiKey,
+  getConfig,
 } from '~/lib/api-client'
 import { validatePassword } from '~/lib/password'
 
@@ -91,6 +96,15 @@ function SettingsPage() {
 
   const { data: session, isPending: sessionPending } =
     authClient.useSession()
+
+  const { data: config } = useQuery({
+    queryKey: ['config'],
+    queryFn: getConfig,
+    staleTime: 10_000,
+  })
+
+  const kluiAuthEnabled = config?.kluiAuthEnabled ?? false
+  const kluiAuthIssuer = config?.kluiAuthIssuer ?? null
 
   const { data: me } = useQuery({
     queryKey: ['me'],
@@ -316,200 +330,252 @@ function SettingsPage() {
         {/* Profile */}
         <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
           <h2 className="mb-5 text-lg font-semibold text-[var(--color-fg)]">
-            Profile
+            {kluiAuthEnabled ? 'Profil' : 'Profile'}
           </h2>
 
-          <div className="flex items-start gap-6 flex-wrap">
-            {/* Avatar preview + upload */}
-            <div className="flex flex-col items-center gap-3">
-              <div className="relative group">
+          {kluiAuthEnabled ? (
+            /* SSO mode: read-only profile with link to Klui Auth */
+            <div className="flex items-start gap-6 flex-wrap">
+              <div className="flex flex-col items-center gap-3">
                 <Avatar
                   userId={me?.id ?? ''}
-                  name={displayName || 'User'}
+                  name={me?.name ?? 'User'}
                   email={me?.email}
                   image={me?.image}
                   size={80}
                 />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadAvatarMutation.isPending}
-                  className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                  aria-label="Upload photo"
-                >
-                  <Camera size={24} className="text-white" />
-                </button>
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={handleAvatarFileChange}
-                className="hidden"
-              />
-              <div className="flex flex-col items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadAvatarMutation.isPending}
-                  className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] disabled:opacity-50 transition-colors"
-                >
-                  <Upload size={13} />
-                  {uploadAvatarMutation.isPending ? 'Uploading…' : 'Upload photo'}
-                </button>
-                {me?.image && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmRemoveAvatar(true)}
-                    disabled={removeAvatarMutation.isPending}
-                    className="flex items-center gap-1.5 rounded-lg border border-red-600/50 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-600 hover:text-white hover:border-red-600 dark:text-red-500 dark:border-red-500/50 dark:hover:bg-red-600 dark:hover:text-white transition-colors"
-                  >
-                    <Trash2 size={13} />
-                    Remove photo
-                  </button>
-                )}
-              </div>
-              <span className="text-xs text-[var(--color-muted)]">
-                {me?.image ? 'Custom photo' : `Winkfold: ${winkfoldStyle}`}
-              </span>
-            </div>
-
-            {/* Form fields */}
-            <div className="flex-1 min-w-[250px] space-y-4">
-              <div>
-                <label
-                  htmlFor="display-name"
-                  className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
-                >
-                  Display Name
-                </label>
-                <input
-                  id="display-name"
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  className={inputClass}
-                />
               </div>
 
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleSaveProfile}
-                  disabled={
-                    updateMeMutation.isPending || !displayName.trim()
-                  }
-                  className="rounded-lg bg-[var(--color-fg)] px-4 py-2 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity"
-                >
-                  {updateMeMutation.isPending ? 'Saving…' : 'Save'}
-                </button>
-                {profileSaved && (
-                  <span className="flex items-center gap-1.5 text-sm text-[var(--color-fg-muted)]">
-                    <Check size={15} />
-                    Saved
-                  </span>
-                )}
-              </div>
+              <div className="flex-1 min-w-[250px] space-y-4">
+                <div>
+                  <p className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]">
+                    Nom
+                  </p>
+                  <p className="text-sm text-[var(--color-fg-muted)]">{me?.name}</p>
+                </div>
 
-              <div className="space-y-1.5">
-                <p className="text-sm text-[var(--color-fg-muted)]">{me?.email}</p>
+                <div>
+                  <p className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]">
+                    Email
+                  </p>
+                  <p className="text-sm text-[var(--color-fg-muted)]">{me?.email}</p>
+                </div>
+
                 {me?.role === 'admin' && (
                   <span className="inline-flex items-center rounded-full border border-[var(--color-border-strong)] px-2 py-0.5 text-xs font-medium text-[var(--color-fg-muted)]">
                     Server Admin
                   </span>
                 )}
+
+                {kluiAuthIssuer && (
+                  <a
+                    href={kluiAuthIssuer}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border-strong)] px-4 py-2 text-sm font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] transition-colors"
+                  >
+                    <ExternalLink size={15} />
+                    Gérer mon profil sur Klui Auth
+                  </a>
+                )}
               </div>
             </div>
-          </div>
+          ) : (
+            /* Standalone mode: editable profile */
+            <div className="flex items-start gap-6 flex-wrap">
+              {/* Avatar preview + upload */}
+              <div className="flex flex-col items-center gap-3">
+                <div className="relative group">
+                  <Avatar
+                    userId={me?.id ?? ''}
+                    name={displayName || 'User'}
+                    email={me?.email}
+                    image={me?.image}
+                    size={80}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadAvatarMutation.isPending}
+                    className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                    aria-label="Upload photo"
+                  >
+                    <Camera size={24} className="text-white" />
+                  </button>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleAvatarFileChange}
+                  className="hidden"
+                />
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadAvatarMutation.isPending}
+                    className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] disabled:opacity-50 transition-colors"
+                  >
+                    <Upload size={13} />
+                    {uploadAvatarMutation.isPending ? 'Uploading…' : 'Upload photo'}
+                  </button>
+                  {me?.image && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRemoveAvatar(true)}
+                      disabled={removeAvatarMutation.isPending}
+                      className="flex items-center gap-1.5 rounded-lg border border-red-600/50 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-600 hover:text-white hover:border-red-600 dark:text-red-500 dark:border-red-500/50 dark:hover:bg-red-600 dark:hover:text-white transition-colors"
+                    >
+                      <Trash2 size={13} />
+                      Remove photo
+                    </button>
+                  )}
+                </div>
+                <span className="text-xs text-[var(--color-muted)]">
+                  {me?.image ? 'Custom photo' : `Winkfold: ${winkfoldStyle}`}
+                </span>
+              </div>
+
+              {/* Form fields */}
+              <div className="flex-1 min-w-[250px] space-y-4">
+                <div>
+                  <label
+                    htmlFor="display-name"
+                    className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
+                  >
+                    Display Name
+                  </label>
+                  <input
+                    id="display-name"
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleSaveProfile}
+                    disabled={
+                      updateMeMutation.isPending || !displayName.trim()
+                    }
+                    className="rounded-lg bg-[var(--color-fg)] px-4 py-2 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity"
+                  >
+                    {updateMeMutation.isPending ? 'Saving…' : 'Save'}
+                  </button>
+                  {profileSaved && (
+                    <span className="flex items-center gap-1.5 text-sm text-[var(--color-fg-muted)]">
+                      <Check size={15} />
+                      Saved
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-sm text-[var(--color-fg-muted)]">{me?.email}</p>
+                  {me?.role === 'admin' && (
+                    <span className="inline-flex items-center rounded-full border border-[var(--color-border-strong)] px-2 py-0.5 text-xs font-medium text-[var(--color-fg-muted)]">
+                      Server Admin
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </section>
 
-        {/* Change Password */}
-        <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-          <h2 className="mb-5 text-lg font-semibold text-[var(--color-fg)]">
-            Change password
-          </h2>
+        {/* Change Password — hidden when SSO is enabled */}
+        {!kluiAuthEnabled && (
+          <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+            <h2 className="mb-5 text-lg font-semibold text-[var(--color-fg)]">
+              Change password
+            </h2>
 
-          <form method="post" onSubmit={handleChangePassword} className="space-y-4">
-            {changePasswordError && (
-              <div className="rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-3 text-sm text-[var(--color-fg)]">
-                {changePasswordError}
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor="current-password"
-                className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
-              >
-                Current password
-              </label>
-              <input
-                id="current-password"
-                name="current-password"
-                type="password"
-                required
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="new-password"
-                className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
-              >
-                New password
-              </label>
-              <input
-                id="new-password"
-                name="new-password"
-                type="password"
-                required
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className={inputClass}
-              />
-
-              {newPassword.length > 0 && (
-                <ul className="mt-3 space-y-1.5">
-                  {newPasswordResult.rules.map((rule) => (
-                    <li key={rule.id} className="flex items-center gap-2 text-xs">
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${
-                          rule.passed
-                            ? 'border-[var(--color-fg)] bg-[var(--color-fg)] text-[var(--color-bg)]'
-                            : 'border-[var(--color-border-strong)] text-transparent'
-                        }`}
-                      >
-                        <Check size={10} strokeWidth={3} />
-                      </span>
-                      <span
-                        className={
-                          rule.passed
-                            ? 'text-[var(--color-fg)]'
-                            : 'text-[var(--color-muted)]'
-                        }
-                      >
-                        {rule.label}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+            <form method="post" onSubmit={handleChangePassword} className="space-y-4">
+              {changePasswordError && (
+                <div className="rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-3 text-sm text-[var(--color-fg)]">
+                  {changePasswordError}
+                </div>
               )}
-            </div>
 
-            <button
-              type="submit"
-              disabled={changePasswordLoading || !newPasswordResult.valid || !currentPassword}
-              className="rounded-lg bg-[var(--color-fg)] px-4 py-2 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity"
-            >
-              {changePasswordLoading ? 'Changing…' : 'Change password'}
-            </button>
-          </form>
-        </section>
+              <div>
+                <label
+                  htmlFor="current-password"
+                  className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
+                >
+                  Current password
+                </label>
+                <input
+                  id="current-password"
+                  name="current-password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="new-password"
+                  className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
+                >
+                  New password
+                </label>
+                <input
+                  id="new-password"
+                  name="new-password"
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className={inputClass}
+                />
+
+                {newPassword.length > 0 && (
+                  <ul className="mt-3 space-y-1.5">
+                    {newPasswordResult.rules.map((rule) => (
+                      <li key={rule.id} className="flex items-center gap-2 text-xs">
+                        <span
+                          className={`flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${
+                            rule.passed
+                              ? 'border-[var(--color-fg)] bg-[var(--color-fg)] text-[var(--color-bg)]'
+                              : 'border-[var(--color-border-strong)] text-transparent'
+                          }`}
+                        >
+                          <Check size={10} strokeWidth={3} />
+                        </span>
+                        <span
+                          className={
+                            rule.passed
+                              ? 'text-[var(--color-fg)]'
+                              : 'text-[var(--color-muted)]'
+                          }
+                        >
+                          {rule.label}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={changePasswordLoading || !newPasswordResult.valid || !currentPassword}
+                className="rounded-lg bg-[var(--color-fg)] px-4 py-2 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity"
+              >
+                {changePasswordLoading ? 'Changing…' : 'Change password'}
+              </button>
+            </form>
+          </section>
+        )}
 
         {/* API Keys */}
         <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
