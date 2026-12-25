@@ -1,0 +1,98 @@
+/**
+ * Shared domain contracts for Klui Todo.
+ */
+
+// ---------------------------------------------------------------------------
+// User & Auth
+// ---------------------------------------------------------------------------
+
+/** Server-wide user role. */
+export type UserRole = 'admin' | 'user'
+
+/** Public user DTO — safe to expose to any authenticated client. */
+export interface UserDTO {
+  id: string
+  name: string
+  email: string
+  role: UserRole
+  /** Custom uploaded profile picture as a validated data URL, or null. */
+  image: string | null
+  createdAt: string
+}
+
+/** Result of resolving a request to its owning user (session or API key). */
+export interface ResolvedUser {
+  id: string
+  name: string
+  email: string
+  role: UserRole
+  image: string | null
+}
+
+// ---------------------------------------------------------------------------
+// API Keys
+// ---------------------------------------------------------------------------
+
+export interface ApiKeySummary {
+  id: string
+  name: string | null
+  start: string | null
+  prefix: string | null
+  enabled: boolean
+  expiresAt: string | null
+  createdAt: string
+  lastRequest: string | null
+}
+
+export interface ApiKeyWithSecret extends ApiKeySummary {
+  secret: string
+}
+
+// ---------------------------------------------------------------------------
+// Tasks
+// ---------------------------------------------------------------------------
+
+/** Recurrence rule for a repeating task. */
+export type RecurrenceRule = 'daily' | 'weekdays' | 'weekly' | 'monthly'
+
+/** Task DTO returned by all REST and MCP endpoints. */
+export interface TaskDTO {
+  id: string
+  userId: string
+  title: string
+  notes: string
+  completed: boolean
+  completedAt: string | null
+  /** ISO date string `YYYY-MM-DD`. */
+  scheduledDate: string
+  /** ASCII fractional rank for ordering within the day. */
+  position: string
+  recurrenceRule: RecurrenceRule | null
+  createdViaMcp: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+// ---------------------------------------------------------------------------
+// Public runtime config
+// ---------------------------------------------------------------------------
+
+export interface PublicConfigDTO {
+  allowSignup: boolean
+  winkfoldStyle: string
+  hasUsers: boolean
+}
+
+// ---------------------------------------------------------------------------
+// SSE events
+// ---------------------------------------------------------------------------
+
+/** Shape of an event pushed to SSE subscribers. */
+export interface TodoEvent {
+  /** Event type discriminant, e.g. 'task.created', 'task.completed'. */
+  type: string
+  /** ISO timestamp of when the event occurred. */
+  at: string
+  /** Event-specific payload. */
+  data?: Record<string, unknown>
+}
