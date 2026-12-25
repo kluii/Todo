@@ -4,6 +4,7 @@ import {
   buildDiscoveryUrl,
   mapKluiAuthProfile,
   buildEndSessionUrl,
+  isKluiAuthAvatarUrl,
 } from '~/lib/klui-auth'
 
 describe('klui-auth', () => {
@@ -183,7 +184,7 @@ describe('klui-auth', () => {
         'https://todo.klui.fr/login',
       )
       expect(url).toBe(
-        'https://auth.klui.fr/oauth2/end-session?post_logout_redirect_uri=' +
+        'https://auth.klui.fr/api/auth/oauth2/end-session?post_logout_redirect_uri=' +
           encodeURIComponent('https://todo.klui.fr/login'),
       )
     })
@@ -193,8 +194,10 @@ describe('klui-auth', () => {
         'https://auth.klui.fr/',
         'https://todo.klui.fr/login',
       )
-      expect(url).toContain('https://auth.klui.fr/oauth2/end-session')
-      expect(url).not.toContain('//oauth2')
+      expect(url).toContain(
+        'https://auth.klui.fr/api/auth/oauth2/end-session',
+      )
+      expect(url).not.toContain('//api/auth')
     })
 
     it('encodes special characters in redirect URI', () => {
@@ -202,7 +205,61 @@ describe('klui-auth', () => {
         'https://auth.klui.fr',
         'https://todo.klui.fr/login?foo=bar&baz=1',
       )
-      expect(url).toContain(encodeURIComponent('https://todo.klui.fr/login?foo=bar&baz=1'))
+      expect(url).toContain(
+        encodeURIComponent('https://todo.klui.fr/login?foo=bar&baz=1'),
+      )
+    })
+  })
+
+  describe('isKluiAuthAvatarUrl', () => {
+    const issuer = 'https://auth.klui.fr'
+
+    it('returns true for issuer avatar URLs', () => {
+      expect(
+        isKluiAuthAvatarUrl('https://auth.klui.fr/api/avatar/user-123', issuer),
+      ).toBe(true)
+    })
+
+    it('returns true when issuer has trailing slash', () => {
+      expect(
+        isKluiAuthAvatarUrl(
+          'https://auth.klui.fr/api/avatar/user-123',
+          'https://auth.klui.fr/',
+        ),
+      ).toBe(true)
+    })
+
+    it('returns false for non-issuer HTTPS URLs', () => {
+      expect(
+        isKluiAuthAvatarUrl('https://evil.com/api/avatar/user-123', issuer),
+      ).toBe(false)
+      expect(
+        isKluiAuthAvatarUrl('https://auth.klui.fr/other/path', issuer),
+      ).toBe(false)
+    })
+
+    it('returns false for data URLs', () => {
+      expect(
+        isKluiAuthAvatarUrl('data:image/png;base64,xxxx', issuer),
+      ).toBe(false)
+    })
+
+    it('returns false when issuer is null', () => {
+      expect(
+        isKluiAuthAvatarUrl('https://auth.klui.fr/api/avatar/user-123', null),
+      ).toBe(false)
+    })
+
+    it('returns false when issuer is empty', () => {
+      expect(
+        isKluiAuthAvatarUrl('https://auth.klui.fr/api/avatar/user-123', ''),
+      ).toBe(false)
+    })
+
+    it('returns false for partial domain matches', () => {
+      expect(
+        isKluiAuthAvatarUrl('https://auth.klui.fr.evil.com/api/avatar/u1', issuer),
+      ).toBe(false)
     })
   })
 })
