@@ -14,6 +14,8 @@ import { useTheme } from '~/hooks/use-theme'
 import { Avatar } from '~/components/Avatar'
 import { KluiLogo } from '~/components/KluiLogo'
 import { authClient } from '~/lib/auth-client'
+import { getConfig } from '~/lib/api-client'
+import { buildEndSessionUrl } from '~/lib/klui-auth'
 import type { UserDTO } from '~/types/todo'
 
 interface NavbarProps {
@@ -48,6 +50,33 @@ export function Navbar({ user, children }: NavbarProps) {
     await authClient.signOut()
     // Drop all cached queries so the next user never sees stale data.
     queryClient.clear()
+
+    // Fetch config explicitly — the useQuery cache may not have resolved
+    // yet when the user clicks sign-out.
+    let kluiAuthEnabled = false
+    let kluiAuthIssuer: string | null = null
+    try {
+      const config = await queryClient.fetchQuery({
+        queryKey: ['config'],
+        queryFn: getConfig,
+        staleTime: 10_000,
+      })
+      kluiAuthEnabled = config.kluiAuthEnabled
+      kluiAuthIssuer = config.kluiAuthIssuer
+    } catch {
+      // Config fetch failed — fall through to local redirect.
+    }
+
+    // When Klui Auth SSO is enabled, also terminate the SSO session.
+    if (kluiAuthEnabled && kluiAuthIssuer) {
+      const postLogoutRedirect = `${window.location.origin}/login`
+      window.location.href = buildEndSessionUrl(
+        kluiAuthIssuer,
+        postLogoutRedirect,
+      )
+      return
+    }
+
     navigate({ to: '/login' })
   }
 
