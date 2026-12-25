@@ -14,6 +14,7 @@ import {
   getKluiAuthConfig,
   buildDiscoveryUrl,
   mapKluiAuthProfile,
+  isKluiAuthAvatarUrl,
 } from '~/lib/klui-auth'
 
 /**
@@ -279,7 +280,9 @@ export const auth = betterAuth({
         before: async (user) => {
           const existing = await countUsers()
 
-          if (ALLOW_SIGNUP === 'false' && existing > 0) {
+          // When Klui Auth SSO is enabled, the identity provider controls
+          // who can sign up — ALLOW_SIGNUP only gates local email signups.
+          if (!kluiAuth.enabled && ALLOW_SIGNUP === 'false' && existing > 0) {
             throw new APIError('FORBIDDEN', {
               message:
                 'Signups are disabled on this instance. Contact an administrator.',
@@ -294,10 +297,16 @@ export const auth = betterAuth({
           // Signup cannot bypass PFP validation: an invalid `image` (bad
           // data URL, SVG, oversized payload) is stripped rather than
           // stored, so the account is still created with a clean avatar.
+          // HTTPS avatar URLs from the Klui Auth issuer are trusted and
+          // bypass data-URL validation.
           if (user.image) {
-            const avatar = validateAvatarDataUrl(user.image)
-            if (!avatar.valid) {
-              data.image = null
+            if (isKluiAuthAvatarUrl(user.image, kluiAuth.issuer)) {
+              // Trusted SSO avatar — allow as-is.
+            } else {
+              const avatar = validateAvatarDataUrl(user.image)
+              if (!avatar.valid) {
+                data.image = null
+              }
             }
           }
 
@@ -312,11 +321,15 @@ export const auth = betterAuth({
          */
         before: async (user) => {
           if (user.image) {
-            const avatar = validateAvatarDataUrl(user.image)
-            if (!avatar.valid) {
-              throw new APIError('BAD_REQUEST', {
-                message: avatar.error ?? 'Invalid avatar image',
-              })
+            // HTTPS avatar URLs from the Klui Auth issuer are trusted and
+            // bypass data-URL validation (SSO profile sync).
+            if (!isKluiAuthAvatarUrl(user.image, kluiAuth.issuer)) {
+              const avatar = validateAvatarDataUrl(user.image)
+              if (!avatar.valid) {
+                throw new APIError('BAD_REQUEST', {
+                  message: avatar.error ?? 'Invalid avatar image',
+                })
+              }
             }
           }
           return { data: user }
@@ -337,8 +350,8 @@ export const auth = betterAuth({
      * Klui Auth OIDC SSO via genericOAuth.
      *
      * The plugin is always registered so the client-side types include
-     * `signIn.oauth2`. When SSO is not configured, the config array is
-     * empty and no provider is active.
+     * `signIn.social` with the `klui` provider. When SSO is not configured,
+     * the config array is empty and no provider is active.
      *
      * `overrideUserInfo` keeps name, email, and avatar synced on every login.
      */
