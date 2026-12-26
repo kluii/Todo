@@ -1,17 +1,16 @@
 /**
- * Avatar component — renders a custom uploaded profile picture when
- * available, otherwise a Winkfold-generated avatar with monochrome
- * styling and a graceful fallback to initials when the image fails.
+ * Avatar component — renders a custom uploaded profile picture or a
+ * Klui Auth SSO avatar when available, otherwise a locally generated
+ * minidenticon with monochrome styling and a graceful fallback to
+ * initials when the image fails.
  *
- * The Winkfold style pack is fetched from `GET /api/config` and cached
- * via TanStack Query. Generated avatars are rendered in grayscale.
- * Custom uploaded PFPs render in full color without grayscale.
+ * Generated avatars are deterministic SVG identicons (see `~/lib/avatar`)
+ * rendered in grayscale. Custom uploaded PFPs and SSO avatar URLs render
+ * in full color without grayscale.
  */
 
 import { useState, useEffect } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { avatarUrlForUser, type WinkfoldStyle } from '~/lib/avatar'
-import { getConfig } from '~/lib/api-client'
+import { resolveAvatarUrl } from '~/lib/avatar'
 
 interface AvatarProps {
   /** User id — used as fallback seed. */
@@ -20,7 +19,7 @@ interface AvatarProps {
   name: string
   /** Email — used as fallback seed. */
   email?: string
-  /** Custom uploaded profile picture (data URL). Overrides Winkfold. */
+  /** Custom uploaded PFP (data URL) or SSO avatar URL. Overrides the generated identicon. */
   image?: string | null
   /** Size in pixels (width and height). */
   size?: number
@@ -28,19 +27,9 @@ interface AvatarProps {
   className?: string
 }
 
-/** Hook to get the active Winkfold style from server config. */
-export function useWinkfoldStyle(): WinkfoldStyle {
-  const { data } = useQuery({
-    queryKey: ['config'],
-    queryFn: getConfig,
-    staleTime: Infinity,
-  })
-  return (data?.winkfoldStyle as WinkfoldStyle) ?? 'stamps'
-}
-
 /**
- * Render a user avatar. Custom PFP when provided, else Winkfold.
- * Falls back to initials on image error.
+ * Render a user avatar. Custom PFP or SSO avatar when provided, else a
+ * generated minidenticon. Falls back to initials on image error.
  */
 export function Avatar({
   userId,
@@ -50,7 +39,6 @@ export function Avatar({
   size = 32,
   className = '',
 }: AvatarProps) {
-  const style = useWinkfoldStyle()
   const [errored, setErrored] = useState(false)
 
   // A new image/user must retry rendering instead of staying stuck
@@ -78,11 +66,13 @@ export function Avatar({
     )
   }
 
-  // Custom uploaded PFP — render in full color, no grayscale.
+  const url = resolveAvatarUrl({ id: userId, email: email ?? '', image })
+
+  // Custom uploaded PFP or SSO avatar — render in full color, no grayscale.
   if (image) {
     return (
       <img
-        src={image}
+        src={url}
         alt={name}
         width={size}
         height={size}
@@ -93,9 +83,7 @@ export function Avatar({
     )
   }
 
-  // Generated Winkfold avatar — monochrome grayscale styling.
-  const url = avatarUrlForUser({ id: userId, email: email ?? '' }, style)
-
+  // Generated minidenticon — monochrome grayscale styling.
   return (
     <img
       src={url}
