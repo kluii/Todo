@@ -1,4 +1,4 @@
-import { eq, and } from 'drizzle-orm'
+import { eq, and, or, isNull, ne } from 'drizzle-orm'
 import { db } from '~/db'
 import { delegateAgents, tasks } from '~/db/schema'
 import { publishUserEvent } from '~/services/events.service'
@@ -302,7 +302,7 @@ export async function delegateTask(
   instructions: string | null,
   baseUrl: string,
 ): Promise<DelegateTaskResult> {
-  // Verify ownership of both task and agent
+  // Confirm task exists and is owned (404 check before conditional update)
   const task = await getOwnedTaskRow(userId, taskId)
   const agent = await getOwnedAgent(userId, agentId)
 
@@ -311,21 +311,15 @@ export async function delegateTask(
     throw badRequest(`Unknown provider: ${agent.provider}`)
   }
 
-  // One delegation per task
-  const status = task.delegationStatus
-  if (status === 'queued' || status === 'running' || status === 'done') {
-    throw conflict(
-      `Task is already delegated (status: ${status}). Only failed delegations can be retried.`,
-    )
-  }
-
   const config = decryptAgentConfig(agent)
   const callbackToken = generateCallbackToken()
   const tokenHash = hashCallbackToken(callbackToken)
   const now = new Date()
 
-  // Set delegation fields on the task
-  await db
+  // Atomic conditional UPDATE: only succeed if the task is not already
+  // delegated (status is NULL or 'failed'). A concurrent delegation that
+  // already set queued/running/done matches zero rows.
+  const claimed = await db
     .update(tasks)
     .set({
       delegateAgentId: agent.id,
@@ -338,7 +332,26 @@ export async function delegateTask(
       delegationCompletedAt: null,
       updatedAt: now,
     })
-    .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)))
+    .where(
+      and(
+        eq(tasks.id, taskId),
+        eq(tasks.userId, userId),
+        or(
+          isNull(tasks.delegationStatus),
+          eq(tasks.delegationStatus, 'failed'),
+        ),
+      ),
+    )
+    .returning()
+
+  if (claimed.length === 0) {
+    // Lost the race — re-read to report the current status.
+    const current = await getOwnedTaskRow(userId, taskId)
+    const status = current.delegationStatus
+    throw conflict(
+      `Task is already delegated (status: ${status}). Only failed delegations can be retried.`,
+    )
+  }
 
   // Build callback URL
   const callbackUrl = `${baseUrl}/api/v1/tasks/${taskId}/delegate/callback`
@@ -364,7 +377,8 @@ export async function delegateTask(
   })
 
   if (!dispatchResult.ok) {
-    // Mark as failed, clear token
+    // Mark as failed, clear token. Guard on the token hash we just set so
+    // a late failure cannot clobber a newer delegation state.
     const failTime = new Date()
     await db
       .update(tasks)
@@ -375,7 +389,13 @@ export async function delegateTask(
         delegationCompletedAt: failTime,
         updatedAt: failTime,
       })
-      .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)))
+      .where(
+        and(
+          eq(tasks.id, taskId),
+          eq(tasks.userId, userId),
+          eq(tasks.delegationTokenHash, tokenHash),
+        ),
+      )
 
     await publishUserEvent(userId, {
       type: 'task.updated',
@@ -441,6 +461,8 @@ export async function handleDelegationCallback(
     throw unauthorized('Invalid or revoked callback token')
   }
 
+  const expectedHash = task.delegationTokenHash
+
   // Reject transitions after terminal 'done'
   if (task.delegationStatus === 'done') {
     throw conflict('Delegation is already in a terminal state')
@@ -448,15 +470,29 @@ export async function handleDelegationCallback(
 
   const now = new Date()
 
+  // Guard every transition with a conditional UPDATE matching the token
+  // hash we verified and a non-terminal status. A concurrent callback or
+  // re-delegation that already changed the row matches zero rows.
+  const guard = and(
+    eq(tasks.id, taskId),
+    eq(tasks.delegationTokenHash, expectedHash),
+    ne(tasks.delegationStatus, 'done'),
+  )
+
   if (payload.status === 'running') {
-    await db
+    const updated = await db
       .update(tasks)
       .set({
         delegationStatus: 'running',
         delegationSummary: payload.summary ?? task.delegationSummary,
         updatedAt: now,
       })
-      .where(eq(tasks.id, taskId))
+      .where(guard)
+      .returning()
+
+    if (updated.length === 0) {
+      throw conflict('Delegation state changed concurrently')
+    }
 
     await publishUserEvent(task.userId, {
       type: 'task.updated',
@@ -464,16 +500,11 @@ export async function handleDelegationCallback(
       data: { taskId, scheduledDate: task.scheduledDate },
     })
 
-    const updated = await db
-      .select()
-      .from(tasks)
-      .where(eq(tasks.id, taskId))
-      .limit(1)
     return toTaskDTO(updated[0])
   }
 
   if (payload.status === 'failed') {
-    await db
+    const updated = await db
       .update(tasks)
       .set({
         delegationStatus: 'failed',
@@ -482,7 +513,12 @@ export async function handleDelegationCallback(
         delegationTokenHash: null,
         updatedAt: now,
       })
-      .where(eq(tasks.id, taskId))
+      .where(guard)
+      .returning()
+
+    if (updated.length === 0) {
+      throw conflict('Delegation state changed concurrently')
+    }
 
     await publishUserEvent(task.userId, {
       type: 'task.updated',
@@ -490,16 +526,11 @@ export async function handleDelegationCallback(
       data: { taskId, scheduledDate: task.scheduledDate },
     })
 
-    const updated = await db
-      .select()
-      .from(tasks)
-      .where(eq(tasks.id, taskId))
-      .limit(1)
     return toTaskDTO(updated[0])
   }
 
   // status === 'done'
-  await db
+  const updated = await db
     .update(tasks)
     .set({
       delegationStatus: 'done',
@@ -508,21 +539,21 @@ export async function handleDelegationCallback(
       delegationTokenHash: null,
       updatedAt: now,
     })
-    .where(eq(tasks.id, taskId))
+    .where(guard)
+    .returning()
 
-  // Auto-complete the task (handles recurrence spawning + SSE)
+  if (updated.length === 0) {
+    throw conflict('Delegation state changed concurrently')
+  }
+
+  // Auto-complete the task. completeTask publishes task.completed (and
+  // task.created for a spawned recurrence), so no extra SSE here.
   await completeTask(taskId, task.userId, true)
 
-  await publishUserEvent(task.userId, {
-    type: 'task.updated',
-    at: now.toISOString(),
-    data: { taskId, scheduledDate: task.scheduledDate },
-  })
-
-  const updated = await db
+  const finalRows = await db
     .select()
     .from(tasks)
     .where(eq(tasks.id, taskId))
     .limit(1)
-  return toTaskDTO(updated[0])
+  return toTaskDTO(finalRows[0])
 }
