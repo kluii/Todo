@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 
+
 /* -------------------------------------------------------------------------- */
 /*  Better Auth core tables                                                    */
 /* -------------------------------------------------------------------------- */
@@ -162,6 +163,38 @@ export const apikey = pgTable(
 )
 
 /* -------------------------------------------------------------------------- */
+/*  Delegate domain tables                                                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A registered delegate agent. Stores the provider type and an AES-256-GCM
+ * encrypted JSON config blob (e.g. `{ webhookUrl, signingSecret }` for
+ * OpenBot). The plaintext config never leaves the server — only masked
+ * DTOs are returned to clients.
+ */
+export const delegateAgents = pgTable(
+  'delegate_agents',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    name: text('name').notNull(),
+    configEncrypted: text('config_encrypted').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('delegate_agents_user_id_idx').on(t.userId)],
+)
+
+/* -------------------------------------------------------------------------- */
 /*  Todo domain tables                                                         */
 /* -------------------------------------------------------------------------- */
 
@@ -194,6 +227,21 @@ export const tasks = pgTable(
       enum: ['daily', 'weekdays', 'weekly', 'monthly'],
     }),
     createdViaMcp: boolean('created_via_mcp').notNull().default(false),
+    delegateAgentId: uuid('delegate_agent_id').references(
+      () => delegateAgents.id,
+      { onDelete: 'set null' },
+    ),
+    delegateAgentName: text('delegate_agent_name'),
+    delegationStatus: text('delegation_status', {
+      enum: ['queued', 'running', 'done', 'failed'],
+    }),
+    delegationInstructions: text('delegation_instructions'),
+    delegationSummary: text('delegation_summary'),
+    delegationTokenHash: text('delegation_token_hash'),
+    delegatedAt: timestamp('delegated_at', { withTimezone: true }),
+    delegationCompletedAt: timestamp('delegation_completed_at', {
+      withTimezone: true,
+    }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -222,4 +270,5 @@ export const schema = {
   verification,
   apikey,
   tasks,
+  delegateAgents,
 }

@@ -7,7 +7,7 @@
  * drawer.
  */
 
-import { type KeyboardEvent } from 'react'
+import { type KeyboardEvent, useState } from 'react'
 import { useSortable, defaultAnimateLayoutChanges } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {
@@ -18,8 +18,11 @@ import {
   CalendarDays,
   CalendarRange,
   MoreVertical,
+  Send,
 } from 'lucide-react'
-import type { TaskDTO, RecurrenceRule } from '~/types/todo'
+import { DelegatePopover } from '~/components/DelegatePopover'
+import { DelegationBadge } from '~/components/DelegationBadge'
+import type { TaskDTO, RecurrenceRule, DelegateAgentDTO } from '~/types/todo'
 
 /** Recurrence rule -> short label + icon. */
 const RECURRENCE_META: Record<
@@ -44,6 +47,10 @@ interface TaskCardProps {
   isDragging?: boolean
   /** Optional quick-action menu trigger (mobile). */
   onQuickAction?: (task: TaskDTO) => void
+  /** Configured delegate agents (enables the quick-delegate action). */
+  agents?: DelegateAgentDTO[]
+  /** Called when the user delegates this task to an agent. */
+  onDelegate?: (task: TaskDTO, agentId: string, instructions?: string) => void
 }
 
 export function TaskCard({
@@ -53,6 +60,8 @@ export function TaskCard({
   onToggle,
   isDragging = false,
   onQuickAction,
+  agents,
+  onDelegate,
 }: TaskCardProps) {
   const {
     attributes,
@@ -72,6 +81,31 @@ export function TaskCard({
   })
 
   const dragging = isDragging || sortableIsDragging
+
+  // Quick-delegate popover anchor (desktop only).
+  const [delegateAnchor, setDelegateAnchor] = useState<{
+    rect: DOMRect
+    el: HTMLElement
+  } | null>(null)
+
+  const canDelegate =
+    !onQuickAction &&
+    !!onDelegate &&
+    !!agents &&
+    agents.length > 0 &&
+    !task.delegationStatus
+
+  const handleDelegateClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation()
+    if (delegateAnchor) {
+      setDelegateAnchor(null)
+    } else {
+      setDelegateAnchor({
+        rect: e.currentTarget.getBoundingClientRect(),
+        el: e.currentTarget,
+      })
+    }
+  }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Enter' && !dragging) {
@@ -148,7 +182,10 @@ export function TaskCard({
         </button>
 
         {/* Badges row */}
-        {(task.notes || recurrence || task.createdViaMcp) && (
+        {(task.notes ||
+          recurrence ||
+          task.createdViaMcp ||
+          task.delegationStatus) && (
           <div className="mt-1.5 flex items-center gap-2 flex-wrap">
             {task.notes && (
               <span
@@ -172,9 +209,23 @@ export function TaskCard({
                 MCP
               </span>
             )}
+            <DelegationBadge task={task} />
           </div>
         )}
       </div>
+
+      {/* Quick-delegate action (desktop, hover-revealed) */}
+      {canDelegate && (
+        <button
+          type="button"
+          onClick={handleDelegateClick}
+          onKeyDown={(e) => e.stopPropagation()}
+          className="mt-0.5 shrink-0 rounded-md p-1 text-[var(--color-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] transition-[opacity,color,background-color]"
+          aria-label={`Delegate "${task.title}" to an agent`}
+        >
+          <Send size={15} />
+        </button>
+      )}
 
       {/* Quick-action trigger (mobile) */}
       {onQuickAction && (
@@ -190,6 +241,20 @@ export function TaskCard({
         >
           <MoreVertical size={16} />
         </button>
+      )}
+
+      {/* Quick-delegate popover (portaled to body) */}
+      {delegateAnchor && onDelegate && agents && (
+        <DelegatePopover
+          agents={agents}
+          anchorRect={delegateAnchor.rect}
+          anchorEl={delegateAnchor.el}
+          onDelegate={(agentId, instructions) => {
+            setDelegateAnchor(null)
+            onDelegate(task, agentId, instructions)
+          }}
+          onClose={() => setDelegateAnchor(null)}
+        />
       )}
     </div>
   )

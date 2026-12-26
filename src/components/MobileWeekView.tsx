@@ -19,10 +19,12 @@ import {
   EyeOff,
   Trash2,
   X,
+  Send,
 } from 'lucide-react'
 import { AddTaskInput } from '~/components/AddTaskInput'
 import { TaskCard } from '~/components/TaskCard'
-import { ConfirmDialog } from '~/components/Modal'
+import { ConfirmDialog, Modal } from '~/components/Modal'
+import { DelegateForm } from '~/components/DelegateForm'
 import {
   filterPastDays,
   formatDayNumber,
@@ -34,7 +36,7 @@ import {
 } from '~/lib/date-utils'
 import { parseDateString, formatDateString } from '~/services/recurrence'
 import { compareRanks } from '~/services/lexorank'
-import type { TaskDTO } from '~/types/todo'
+import type { TaskDTO, DelegateAgentDTO } from '~/types/todo'
 
 interface MobileWeekViewProps {
   /** Monday of the displayed week (YYYY-MM-DD). */
@@ -52,6 +54,10 @@ interface MobileWeekViewProps {
     date: string,
   ) => void
   onDeleteTask: (taskId: string) => void
+  /** Configured delegate agents (enables the Delegate menu item). */
+  agents?: DelegateAgentDTO[]
+  /** Called when the user delegates a task to an agent. */
+  onDelegate?: (task: TaskDTO, agentId: string, instructions?: string) => void
 }
 
 export function MobileWeekView({
@@ -64,6 +70,8 @@ export function MobileWeekView({
   onMoveToDate,
   onMoveRelative,
   onDeleteTask,
+  agents,
+  onDelegate,
 }: MobileWeekViewProps) {
   const days = getWeekDays(weekStart)
   const today = todayString()
@@ -73,6 +81,7 @@ export function MobileWeekView({
   const [datePickerTask, setDatePickerTask] = useState<TaskDTO | null>(null)
   const [pickerDate, setPickerDate] = useState('')
   const [deleteTask, setDeleteTask] = useState<TaskDTO | null>(null)
+  const [delegateTask, setDelegateTask] = useState<TaskDTO | null>(null)
   const [showPastDays, setShowPastDays] = useState(false)
 
   useEffect(() => {
@@ -291,6 +300,19 @@ export function MobileWeekView({
               <ArrowDown size={16} />
               Move down
             </button>
+            {agents && agents.length > 0 && !menuTask.delegationStatus && onDelegate && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDelegateTask(menuTask)
+                  setMenuTask(null)
+                }}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[var(--color-fg-muted)] hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)] transition-colors"
+              >
+                <Send size={16} />
+                Delegate to…
+              </button>
+            )}
             <div className="my-1 border-t border-[var(--color-border)]" />
             <button
               type="button"
@@ -356,6 +378,26 @@ export function MobileWeekView({
           </div>
         </div>
       )}
+
+      {/* Delegate dialog */}
+      <Modal
+        open={!!delegateTask}
+        onClose={() => setDelegateTask(null)}
+        title="Delegate task"
+        maxWidth="max-w-sm"
+      >
+        {delegateTask && agents && onDelegate && (
+          <DelegateForm
+            agents={agents}
+            idPrefix="mobile-delegate"
+            onSubmit={(agentId, instructions) => {
+              onDelegate(delegateTask, agentId, instructions)
+              setDelegateTask(null)
+            }}
+            onCancel={() => setDelegateTask(null)}
+          />
+        )}
+      </Modal>
 
       {/* Delete confirmation */}
       <ConfirmDialog

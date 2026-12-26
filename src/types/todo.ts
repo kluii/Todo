@@ -55,6 +55,9 @@ export interface ApiKeyWithSecret extends ApiKeySummary {
 /** Recurrence rule for a repeating task. */
 export type RecurrenceRule = 'daily' | 'weekdays' | 'weekly' | 'monthly'
 
+/** Delegation status for a task delegated to an external agent. */
+export type DelegationStatus = 'queued' | 'running' | 'done' | 'failed'
+
 /** Task DTO returned by all REST and MCP endpoints. */
 export interface TaskDTO {
   id: string
@@ -69,8 +72,74 @@ export interface TaskDTO {
   position: string
   recurrenceRule: RecurrenceRule | null
   createdViaMcp: boolean
+  /** ID of the delegate agent this task was delegated to, if any. */
+  delegateAgentId: string | null
+  /** Display name of the delegate agent at delegation time. */
+  delegateAgentName: string | null
+  /** Current delegation status, or null when not delegated. */
+  delegationStatus: DelegationStatus | null
+  /** Instructions given to the delegate agent. */
+  delegationInstructions: string | null
+  /** Summary returned by the delegate agent on completion/failure. */
+  delegationSummary: string | null
+  /** ISO timestamp when the task was delegated. */
+  delegatedAt: string | null
+  /** ISO timestamp when the delegation reached a terminal state. */
+  delegationCompletedAt: string | null
   createdAt: string
   updatedAt: string
+}
+
+// ---------------------------------------------------------------------------
+// Delegate agents
+// ---------------------------------------------------------------------------
+
+/** Safe DTO for a delegate agent — never includes the signing secret. */
+export interface DelegateAgentDTO {
+  id: string
+  provider: string
+  name: string
+  webhookUrl: string
+  webhookHost: string
+  hasSecret: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+/** Public metadata for a registered delegate provider. */
+export interface DelegateProviderDTO {
+  id: string
+  label: string
+  description: string
+}
+
+/** Result of a test ping to a delegate agent's webhook. */
+export interface DelegateTestResult {
+  ok: boolean
+  statusCode?: number
+  latencyMs: number
+  error?: string
+}
+
+/** Input for creating a delegate agent. */
+export interface CreateDelegateAgentInput {
+  provider: string
+  name: string
+  webhookUrl: string
+  signingSecret: string
+}
+
+/** Input for updating a delegate agent. Empty signingSecret keeps the current one. */
+export interface UpdateDelegateAgentInput {
+  name?: string
+  webhookUrl?: string
+  signingSecret?: string
+}
+
+/** Result of delegating a task to an agent. */
+export interface DelegateTaskResult {
+  task: TaskDTO
+  dispatchError?: string
 }
 
 // ---------------------------------------------------------------------------

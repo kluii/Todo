@@ -31,11 +31,15 @@ import {
   Upload,
   Camera,
   ExternalLink,
+  Bot,
+  Pencil,
+  Send,
 } from 'lucide-react'
 import { Navbar } from '~/components/Navbar'
 import { Avatar } from '~/components/Avatar'
-import { ConfirmDialog } from '~/components/Modal'
+import { ConfirmDialog, Modal } from '~/components/Modal'
 import { useToast } from '~/components/Toast'
+import { maskWebhookUrl } from '~/components/DelegationBadge'
 import { authClient } from '~/lib/auth-client'
 import {
   getMe,
@@ -47,7 +51,16 @@ import {
   revokeApiKey,
   getConfig,
 } from '~/lib/api-client'
+import {
+  useDelegateAgents,
+  useDelegateProviders,
+  useCreateDelegateAgent,
+  useUpdateDelegateAgent,
+  useDeleteDelegateAgent,
+  useTestDelegateAgent,
+} from '~/hooks/use-delegate'
 import { validatePassword } from '~/lib/password'
+import type { DelegateAgentDTO } from '~/types/todo'
 
 export const Route = createFileRoute('/settings')({
   component: SettingsPage,
@@ -214,6 +227,148 @@ function SettingsPage() {
       toast(err instanceof Error ? err.message : 'Failed to revoke API key', 'error')
     },
   })
+
+  // -------------------------------------------------------------------------
+  // Delegate agents
+  // -------------------------------------------------------------------------
+
+  const { data: delegateAgents } = useDelegateAgents(!!session)
+  const { data: delegateProviders } = useDelegateProviders(!!session)
+  const createAgentMutation = useCreateDelegateAgent()
+  const updateAgentMutation = useUpdateDelegateAgent()
+  const deleteAgentMutation = useDeleteDelegateAgent()
+  const testAgentMutation = useTestDelegateAgent()
+
+  // Agent add/edit form state.
+  const [agentFormOpen, setAgentFormOpen] = useState(false)
+  const [editingAgent, setEditingAgent] = useState<DelegateAgentDTO | null>(null)
+  const [formProvider, setFormProvider] = useState('openbot')
+  const [formName, setFormName] = useState('')
+  const [formWebhookUrl, setFormWebhookUrl] = useState('')
+  const [formSigningSecret, setFormSigningSecret] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
+  const [deleteAgentTarget, setDeleteAgentTarget] =
+    useState<DelegateAgentDTO | null>(null)
+  // Per-agent test result: agentId -> { ok, latencyMs?, error? }
+  const [testResults, setTestResults] = useState<
+    Record<string, { ok: boolean; latencyMs?: number; error?: string }>
+  >({})
+
+  const openAddAgentForm = () => {
+    setEditingAgent(null)
+    setFormProvider(delegateProviders?.[0]?.id ?? 'openbot')
+    setFormName('')
+    setFormWebhookUrl('')
+    setFormSigningSecret('')
+    setFormError(null)
+    setAgentFormOpen(true)
+  }
+
+  const openEditAgentForm = (agent: DelegateAgentDTO) => {
+    setEditingAgent(agent)
+    setFormProvider(agent.provider)
+    setFormName(agent.name)
+    setFormWebhookUrl(agent.webhookUrl)
+    setFormSigningSecret('')
+    setFormError(null)
+    setAgentFormOpen(true)
+  }
+
+  const handleSaveAgent = () => {
+    setFormError(null)
+    const name = formName.trim()
+    const webhookUrl = formWebhookUrl.trim()
+    const signingSecret = formSigningSecret
+
+    if (!name) {
+      setFormError('Agent name is required')
+      return
+    }
+    if (!webhookUrl) {
+      setFormError('Webhook URL is required')
+      return
+    }
+    try {
+      new URL(webhookUrl)
+    } catch {
+      setFormError('Webhook URL must be a valid URL')
+      return
+    }
+    if (!editingAgent && signingSecret.length < 8) {
+      setFormError('Signing secret must be at least 8 characters')
+      return
+    }
+    if (editingAgent && signingSecret && signingSecret.length < 8) {
+      setFormError('Signing secret must be at least 8 characters')
+      return
+    }
+
+    if (editingAgent) {
+      updateAgentMutation.mutate(
+        {
+          agentId: editingAgent.id,
+          input: {
+            name,
+            webhookUrl,
+            ...(signingSecret ? { signingSecret } : {}),
+          },
+        },
+        {
+          onSuccess: () => {
+            toast('Agent updated', 'success')
+            setAgentFormOpen(false)
+          },
+          onError: (err) =>
+            setFormError(
+              err instanceof Error ? err.message : 'Failed to update agent',
+            ),
+        },
+      )
+    } else {
+      createAgentMutation.mutate(
+        {
+          provider: formProvider,
+          name,
+          webhookUrl,
+          signingSecret,
+        },
+        {
+          onSuccess: () => {
+            toast('Agent added', 'success')
+            setAgentFormOpen(false)
+          },
+          onError: (err) =>
+            setFormError(
+              err instanceof Error ? err.message : 'Failed to create agent',
+            ),
+        },
+      )
+    }
+  }
+
+  const handleTestAgent = (agentId: string) => {
+    testAgentMutation.mutate(agentId, {
+      onSuccess: (result) => {
+        setTestResults((prev) => ({
+          ...prev,
+          [agentId]: {
+            ok: result.ok,
+            latencyMs: result.latencyMs,
+            error: result.error,
+          },
+        }))
+      },
+      onError: (err) => {
+        setTestResults((prev) => ({
+          ...prev,
+          [agentId]: {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Test failed',
+          },
+        }))
+      },
+    })
+  }
 
   if (!sessionPending && !session) return null
 
@@ -697,6 +852,105 @@ function SettingsPage() {
             </p>
           )}
         </section>
+
+        {/* Delegate */}
+        <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-semibold text-[var(--color-fg)]">
+                Delegate
+              </h2>
+              <p className="mt-1 text-sm text-[var(--color-muted)]">
+                Configure AI agents to execute delegated tasks via webhooks.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openAddAgentForm}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--color-fg)] px-3 py-2 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 transition-opacity"
+            >
+              <Plus size={15} />
+              Add agent
+            </button>
+          </div>
+
+          {delegateAgents && delegateAgents.length > 0 ? (
+            <div className="space-y-2">
+              {delegateAgents.map((agent) => {
+                const test = testResults[agent.id]
+                const providerLabel =
+                  delegateProviders?.find((p) => p.id === agent.provider)
+                    ?.label ?? agent.provider
+                return (
+                  <div
+                    key={agent.id}
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3"
+                  >
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-sm font-medium text-[var(--color-fg)]">
+                            {agent.name}
+                          </p>
+                          <span className="shrink-0 rounded border border-[var(--color-border-strong)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-fg-muted)] select-none">
+                            {providerLabel}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate font-mono text-xs text-[var(--color-muted)]">
+                          {maskWebhookUrl(agent.webhookUrl)}
+                        </p>
+                        {test && (
+                          <p
+                            className={`mt-1 text-xs ${
+                              test.ok
+                                ? 'text-[var(--color-fg-muted)]'
+                                : 'text-red-600 dark:text-red-400'
+                            }`}
+                          >
+                            {test.ok
+                              ? `Connected (${test.latencyMs} ms)`
+                              : (test.error ?? 'Connection failed')}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleTestAgent(agent.id)}
+                          disabled={testAgentMutation.isPending}
+                          className="flex items-center gap-1 rounded-lg border border-[var(--color-border-strong)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] disabled:opacity-50 transition-colors"
+                        >
+                          <Send size={12} />
+                          Test
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditAgentForm(agent)}
+                          className="flex items-center gap-1 rounded-lg border border-[var(--color-border-strong)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] transition-colors"
+                        >
+                          <Pencil size={12} />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteAgentTarget(agent)}
+                          className="flex items-center gap-1 rounded-lg border border-red-500/40 px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white hover:border-red-600 transition-colors"
+                        >
+                          <Trash2 size={12} />
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="py-8 text-center text-sm text-[var(--color-muted)]">
+              No agents yet. Add one above to delegate tasks.
+            </p>
+          )}
+        </section>
       </main>
 
       {/* Revoke confirmation */}
@@ -719,6 +973,156 @@ function SettingsPage() {
         title="Remove Photo"
         message="Remove your custom profile picture? Your generated avatar will be shown instead."
         confirmLabel="Remove Photo"
+      />
+
+      {/* Delegate agent add/edit form */}
+      <Modal
+        open={agentFormOpen}
+        onClose={() => setAgentFormOpen(false)}
+        title={editingAgent ? 'Edit agent' : 'Add agent'}
+        maxWidth="max-w-md"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAgentFormOpen(false)}
+              className="rounded-lg border border-[var(--color-border-strong)] px-4 py-2 text-sm font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveAgent}
+              disabled={
+                createAgentMutation.isPending || updateAgentMutation.isPending
+              }
+              className="rounded-lg bg-[var(--color-fg)] px-4 py-2 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity"
+            >
+              {createAgentMutation.isPending || updateAgentMutation.isPending
+                ? 'Saving…'
+                : editingAgent
+                  ? 'Save'
+                  : 'Add agent'}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          {formError && (
+            <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+              {formError}
+            </div>
+          )}
+
+          <div>
+            <label
+              htmlFor="agent-provider"
+              className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
+            >
+              Provider
+            </label>
+            <select
+              id="agent-provider"
+              value={formProvider}
+              onChange={(e) => setFormProvider(e.target.value)}
+              disabled={!!editingAgent}
+              className={`${inputClass} disabled:opacity-60`}
+            >
+              {(delegateProviders ?? [
+                { id: 'openbot', label: 'OpenBot', description: '' },
+              ]).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="agent-name"
+              className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
+            >
+              Agent name
+            </label>
+            <input
+              id="agent-name"
+              type="text"
+              value={formName}
+              onChange={(e) => setFormName(e.target.value)}
+              placeholder="e.g. Verso, Milo"
+              maxLength={100}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="agent-webhook"
+              className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
+            >
+              Webhook URL
+            </label>
+            <input
+              id="agent-webhook"
+              type="url"
+              value={formWebhookUrl}
+              onChange={(e) => setFormWebhookUrl(e.target.value)}
+              placeholder="https://signal.openbot.run/v1/webhooks/…"
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="agent-secret"
+              className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
+            >
+              Signing secret
+            </label>
+            <input
+              id="agent-secret"
+              type="password"
+              value={formSigningSecret}
+              onChange={(e) => setFormSigningSecret(e.target.value)}
+              placeholder={
+                editingAgent ? 'Leave blank to keep current secret' : '••••••••'
+              }
+              autoComplete="new-password"
+              className={inputClass}
+            />
+            {editingAgent && (
+              <p className="mt-1.5 text-xs text-[var(--color-muted)]">
+                Leave blank to keep current secret
+              </p>
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      {/* Delete agent confirmation */}
+      <ConfirmDialog
+        open={!!deleteAgentTarget}
+        onClose={() => setDeleteAgentTarget(null)}
+        onConfirm={() => {
+          if (deleteAgentTarget) {
+            deleteAgentMutation.mutate(deleteAgentTarget.id, {
+              onSuccess: () => toast('Agent deleted', 'destructive'),
+              onError: (err) =>
+                toast(
+                  err instanceof Error ? err.message : 'Failed to delete agent',
+                  'error',
+                ),
+            })
+          }
+        }}
+        title="Delete agent"
+        message={
+          deleteAgentTarget
+            ? `Delete "${deleteAgentTarget.name}"? Tasks already delegated to it are not affected. This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete"
       />
     </div>
   )

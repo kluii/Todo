@@ -15,7 +15,7 @@ import { AddTaskInput } from '~/components/AddTaskInput'
 import { TaskCard } from '~/components/TaskCard'
 import { formatDayNumber, WEEKDAY_SHORT } from '~/lib/date-utils'
 import { parseDateString } from '~/services/recurrence'
-import type { TaskDTO } from '~/types/todo'
+import type { TaskDTO, DelegateAgentDTO } from '~/types/todo'
 
 interface DayColumnProps {
   /** The date this column represents (YYYY-MM-DD). */
@@ -29,6 +29,10 @@ interface DayColumnProps {
   onOpenTask: (task: TaskDTO) => void
   onToggleTask: (task: TaskDTO) => void
   onAddTask: (date: string, title: string) => void
+  /** Configured delegate agents (enables quick-delegate on cards). */
+  agents?: DelegateAgentDTO[]
+  /** Called when the user delegates a task to an agent. */
+  onDelegate?: (task: TaskDTO, agentId: string, instructions?: string) => void
 }
 
 export function DayColumn({
@@ -39,6 +43,8 @@ export function DayColumn({
   onOpenTask,
   onToggleTask,
   onAddTask,
+  agents,
+  onDelegate,
 }: DayColumnProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: `day-${date}`,
@@ -93,6 +99,8 @@ export function DayColumn({
               onOpen={onOpenTask}
               onToggle={onToggleTask}
               isDragging={activeTaskId === task.id}
+              agents={agents}
+              onDelegate={onDelegate}
             />
           ))}
         </SortableContext>

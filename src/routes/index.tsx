@@ -33,6 +33,7 @@ import {
   useDeleteTask,
   useMoveTask,
 } from '~/hooks/use-tasks'
+import { useDelegateAgents, useDelegateTask } from '~/hooks/use-delegate'
 import { useTodoEvents } from '~/hooks/use-todo-events'
 import { compareRanks, rankBetween } from '~/services/lexorank'
 import type { TaskDTO } from '~/types/todo'
@@ -71,6 +72,10 @@ function IndexPage() {
   const toggleMutation = useToggleComplete(weekStart)
   const deleteMutation = useDeleteTask(weekStart)
   const moveMutation = useMoveTask(weekStart)
+
+  // Delegate agents + task delegation.
+  const { data: delegateAgents = [] } = useDelegateAgents(!!session)
+  const delegateMutation = useDelegateTask()
 
   // SSE — live updates from MCP/other tabs.
   useTodoEvents(!!session)
@@ -292,6 +297,34 @@ function IndexPage() {
       )
   }
 
+  // Delegate a task to an agent (quick-delegate, mobile menu, drawer, retry).
+  const handleDelegate = (
+    task: TaskDTO,
+    agentId: string,
+    instructions?: string,
+  ) => {
+    delegateMutation.mutate(
+      { taskId: task.id, agentId, instructions },
+      {
+        onSuccess: (result) => {
+          if (result.dispatchError) {
+            toast(result.dispatchError, 'error')
+          } else {
+            toast(
+              `Delegated to ${result.task.delegateAgentName ?? 'agent'}`,
+              'success',
+            )
+          }
+        },
+        onError: (err) =>
+          toast(
+            err instanceof Error ? err.message : 'Failed to delegate task',
+            'error',
+          ),
+      },
+    )
+  }
+
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
@@ -368,6 +401,8 @@ function IndexPage() {
               onToggleTask={handleToggleTask}
               onAddTask={handleAddTask}
               onMoveTask={handleMoveTask}
+              agents={delegateAgents}
+              onDelegate={handleDelegate}
             />
           </main>
 
@@ -383,6 +418,8 @@ function IndexPage() {
               onMoveToDate={handleMoveToDate}
               onMoveRelative={handleMoveRelative}
               onDeleteTask={handleDeleteTask}
+              agents={delegateAgents}
+              onDelegate={handleDelegate}
             />
           </main>
         </>
@@ -397,6 +434,9 @@ function IndexPage() {
         onToggleComplete={handleToggleComplete}
         onDelete={handleDeleteTask}
         isSaving={updateMutation.isPending}
+        agents={delegateAgents}
+        onDelegate={handleDelegate}
+        isDelegatePending={delegateMutation.isPending}
       />
     </div>
   )

@@ -49,7 +49,7 @@ export async function requireSessionUser(
     return {
       response: Response.json(
         {
-          error: 'API keys cannot manage API keys. Use session authentication.',
+          error: 'API keys are not allowed for this endpoint.',
         } satisfies ErrorBody,
         { status: 403 },
       ),

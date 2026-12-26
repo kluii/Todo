@@ -24,8 +24,14 @@ import { Route as ApiMeAvatarRouteImport } from './routes/api/me.avatar'
 import { Route as ApiV1EventsRouteImport } from './routes/api/v1.events'
 import { Route as ApiV1TasksRouteImport } from './routes/api/v1.tasks'
 import { Route as ApiV1WidgetRouteImport } from './routes/api/v1.widget'
+import { Route as ApiV1DelegateAgentsRouteImport } from './routes/api/v1.delegate.agents'
+import { Route as ApiV1DelegateProvidersRouteImport } from './routes/api/v1.delegate.providers'
 import { Route as ApiV1TasksTaskIdRouteImport } from './routes/api/v1.tasks.$taskId'
+import { Route as ApiV1DelegateAgentsAgentIdRouteImport } from './routes/api/v1.delegate.agents.$agentId'
+import { Route as ApiV1TasksTaskIdDelegateRouteImport } from './routes/api/v1.tasks.$taskId.delegate'
 import { Route as ApiV1TasksTaskIdMoveRouteImport } from './routes/api/v1.tasks.$taskId.move'
+import { Route as ApiV1DelegateAgentsAgentIdTestRouteImport } from './routes/api/v1.delegate.agents.$agentId.test'
+import { Route as ApiV1TasksTaskIdDelegateCallbackRouteImport } from './routes/api/v1.tasks.$taskId.delegate.callback'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -102,16 +108,50 @@ const ApiV1WidgetRoute = ApiV1WidgetRouteImport.update({
   path: '/api/v1/widget',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1DelegateAgentsRoute = ApiV1DelegateAgentsRouteImport.update({
+  id: '/api/v1/delegate/agents',
+  path: '/api/v1/delegate/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1DelegateProvidersRoute = ApiV1DelegateProvidersRouteImport.update({
+  id: '/api/v1/delegate/providers',
+  path: '/api/v1/delegate/providers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1TasksTaskIdRoute = ApiV1TasksTaskIdRouteImport.update({
   id: '/$taskId',
   path: '/$taskId',
   getParentRoute: () => ApiV1TasksRoute,
 } as any)
+const ApiV1DelegateAgentsAgentIdRoute =
+  ApiV1DelegateAgentsAgentIdRouteImport.update({
+    id: '/$agentId',
+    path: '/$agentId',
+    getParentRoute: () => ApiV1DelegateAgentsRoute,
+  } as any)
+const ApiV1TasksTaskIdDelegateRoute =
+  ApiV1TasksTaskIdDelegateRouteImport.update({
+    id: '/delegate',
+    path: '/delegate',
+    getParentRoute: () => ApiV1TasksTaskIdRoute,
+  } as any)
 const ApiV1TasksTaskIdMoveRoute = ApiV1TasksTaskIdMoveRouteImport.update({
   id: '/move',
   path: '/move',
   getParentRoute: () => ApiV1TasksTaskIdRoute,
 } as any)
+const ApiV1DelegateAgentsAgentIdTestRoute =
+  ApiV1DelegateAgentsAgentIdTestRouteImport.update({
+    id: '/test',
+    path: '/test',
+    getParentRoute: () => ApiV1DelegateAgentsAgentIdRoute,
+  } as any)
+const ApiV1TasksTaskIdDelegateCallbackRoute =
+  ApiV1TasksTaskIdDelegateCallbackRouteImport.update({
+    id: '/callback',
+    path: '/callback',
+    getParentRoute: () => ApiV1TasksTaskIdDelegateRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -129,8 +169,14 @@ export interface FileRoutesByFullPath {
   '/api/v1/events': typeof ApiV1EventsRoute
   '/api/v1/tasks': typeof ApiV1TasksRouteWithChildren
   '/api/v1/widget': typeof ApiV1WidgetRoute
+  '/api/v1/delegate/agents': typeof ApiV1DelegateAgentsRouteWithChildren
+  '/api/v1/delegate/providers': typeof ApiV1DelegateProvidersRoute
   '/api/v1/tasks/$taskId': typeof ApiV1TasksTaskIdRouteWithChildren
+  '/api/v1/delegate/agents/$agentId': typeof ApiV1DelegateAgentsAgentIdRouteWithChildren
+  '/api/v1/tasks/$taskId/delegate': typeof ApiV1TasksTaskIdDelegateRouteWithChildren
   '/api/v1/tasks/$taskId/move': typeof ApiV1TasksTaskIdMoveRoute
+  '/api/v1/delegate/agents/$agentId/test': typeof ApiV1DelegateAgentsAgentIdTestRoute
+  '/api/v1/tasks/$taskId/delegate/callback': typeof ApiV1TasksTaskIdDelegateCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -148,8 +194,14 @@ export interface FileRoutesByTo {
   '/api/v1/events': typeof ApiV1EventsRoute
   '/api/v1/tasks': typeof ApiV1TasksRouteWithChildren
   '/api/v1/widget': typeof ApiV1WidgetRoute
+  '/api/v1/delegate/agents': typeof ApiV1DelegateAgentsRouteWithChildren
+  '/api/v1/delegate/providers': typeof ApiV1DelegateProvidersRoute
   '/api/v1/tasks/$taskId': typeof ApiV1TasksTaskIdRouteWithChildren
+  '/api/v1/delegate/agents/$agentId': typeof ApiV1DelegateAgentsAgentIdRouteWithChildren
+  '/api/v1/tasks/$taskId/delegate': typeof ApiV1TasksTaskIdDelegateRouteWithChildren
   '/api/v1/tasks/$taskId/move': typeof ApiV1TasksTaskIdMoveRoute
+  '/api/v1/delegate/agents/$agentId/test': typeof ApiV1DelegateAgentsAgentIdTestRoute
+  '/api/v1/tasks/$taskId/delegate/callback': typeof ApiV1TasksTaskIdDelegateCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -168,8 +220,14 @@ export interface FileRoutesById {
   '/api/v1/events': typeof ApiV1EventsRoute
   '/api/v1/tasks': typeof ApiV1TasksRouteWithChildren
   '/api/v1/widget': typeof ApiV1WidgetRoute
+  '/api/v1/delegate/agents': typeof ApiV1DelegateAgentsRouteWithChildren
+  '/api/v1/delegate/providers': typeof ApiV1DelegateProvidersRoute
   '/api/v1/tasks/$taskId': typeof ApiV1TasksTaskIdRouteWithChildren
+  '/api/v1/delegate/agents/$agentId': typeof ApiV1DelegateAgentsAgentIdRouteWithChildren
+  '/api/v1/tasks/$taskId/delegate': typeof ApiV1TasksTaskIdDelegateRouteWithChildren
   '/api/v1/tasks/$taskId/move': typeof ApiV1TasksTaskIdMoveRoute
+  '/api/v1/delegate/agents/$agentId/test': typeof ApiV1DelegateAgentsAgentIdTestRoute
+  '/api/v1/tasks/$taskId/delegate/callback': typeof ApiV1TasksTaskIdDelegateCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -189,8 +247,14 @@ export interface FileRouteTypes {
     | '/api/v1/events'
     | '/api/v1/tasks'
     | '/api/v1/widget'
+    | '/api/v1/delegate/agents'
+    | '/api/v1/delegate/providers'
     | '/api/v1/tasks/$taskId'
+    | '/api/v1/delegate/agents/$agentId'
+    | '/api/v1/tasks/$taskId/delegate'
     | '/api/v1/tasks/$taskId/move'
+    | '/api/v1/delegate/agents/$agentId/test'
+    | '/api/v1/tasks/$taskId/delegate/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -208,8 +272,14 @@ export interface FileRouteTypes {
     | '/api/v1/events'
     | '/api/v1/tasks'
     | '/api/v1/widget'
+    | '/api/v1/delegate/agents'
+    | '/api/v1/delegate/providers'
     | '/api/v1/tasks/$taskId'
+    | '/api/v1/delegate/agents/$agentId'
+    | '/api/v1/tasks/$taskId/delegate'
     | '/api/v1/tasks/$taskId/move'
+    | '/api/v1/delegate/agents/$agentId/test'
+    | '/api/v1/tasks/$taskId/delegate/callback'
   id:
     | '__root__'
     | '/'
@@ -227,8 +297,14 @@ export interface FileRouteTypes {
     | '/api/v1/events'
     | '/api/v1/tasks'
     | '/api/v1/widget'
+    | '/api/v1/delegate/agents'
+    | '/api/v1/delegate/providers'
     | '/api/v1/tasks/$taskId'
+    | '/api/v1/delegate/agents/$agentId'
+    | '/api/v1/tasks/$taskId/delegate'
     | '/api/v1/tasks/$taskId/move'
+    | '/api/v1/delegate/agents/$agentId/test'
+    | '/api/v1/tasks/$taskId/delegate/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -245,6 +321,8 @@ export interface RootRouteChildren {
   ApiV1EventsRoute: typeof ApiV1EventsRoute
   ApiV1TasksRoute: typeof ApiV1TasksRouteWithChildren
   ApiV1WidgetRoute: typeof ApiV1WidgetRoute
+  ApiV1DelegateAgentsRoute: typeof ApiV1DelegateAgentsRouteWithChildren
+  ApiV1DelegateProvidersRoute: typeof ApiV1DelegateProvidersRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -354,6 +432,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1WidgetRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/delegate/agents': {
+      id: '/api/v1/delegate/agents'
+      path: '/api/v1/delegate/agents'
+      fullPath: '/api/v1/delegate/agents'
+      preLoaderRoute: typeof ApiV1DelegateAgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/delegate/providers': {
+      id: '/api/v1/delegate/providers'
+      path: '/api/v1/delegate/providers'
+      fullPath: '/api/v1/delegate/providers'
+      preLoaderRoute: typeof ApiV1DelegateProvidersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/tasks/$taskId': {
       id: '/api/v1/tasks/$taskId'
       path: '/$taskId'
@@ -361,12 +453,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1TasksTaskIdRouteImport
       parentRoute: typeof ApiV1TasksRoute
     }
+    '/api/v1/delegate/agents/$agentId': {
+      id: '/api/v1/delegate/agents/$agentId'
+      path: '/$agentId'
+      fullPath: '/api/v1/delegate/agents/$agentId'
+      preLoaderRoute: typeof ApiV1DelegateAgentsAgentIdRouteImport
+      parentRoute: typeof ApiV1DelegateAgentsRoute
+    }
+    '/api/v1/tasks/$taskId/delegate': {
+      id: '/api/v1/tasks/$taskId/delegate'
+      path: '/delegate'
+      fullPath: '/api/v1/tasks/$taskId/delegate'
+      preLoaderRoute: typeof ApiV1TasksTaskIdDelegateRouteImport
+      parentRoute: typeof ApiV1TasksTaskIdRoute
+    }
     '/api/v1/tasks/$taskId/move': {
       id: '/api/v1/tasks/$taskId/move'
       path: '/move'
       fullPath: '/api/v1/tasks/$taskId/move'
       preLoaderRoute: typeof ApiV1TasksTaskIdMoveRouteImport
       parentRoute: typeof ApiV1TasksTaskIdRoute
+    }
+    '/api/v1/delegate/agents/$agentId/test': {
+      id: '/api/v1/delegate/agents/$agentId/test'
+      path: '/test'
+      fullPath: '/api/v1/delegate/agents/$agentId/test'
+      preLoaderRoute: typeof ApiV1DelegateAgentsAgentIdTestRouteImport
+      parentRoute: typeof ApiV1DelegateAgentsAgentIdRoute
+    }
+    '/api/v1/tasks/$taskId/delegate/callback': {
+      id: '/api/v1/tasks/$taskId/delegate/callback'
+      path: '/callback'
+      fullPath: '/api/v1/tasks/$taskId/delegate/callback'
+      preLoaderRoute: typeof ApiV1TasksTaskIdDelegateCallbackRouteImport
+      parentRoute: typeof ApiV1TasksTaskIdDelegateRoute
     }
   }
 }
@@ -392,11 +512,28 @@ const ApiMeRouteChildren: ApiMeRouteChildren = {
 
 const ApiMeRouteWithChildren = ApiMeRoute._addFileChildren(ApiMeRouteChildren)
 
+interface ApiV1TasksTaskIdDelegateRouteChildren {
+  ApiV1TasksTaskIdDelegateCallbackRoute: typeof ApiV1TasksTaskIdDelegateCallbackRoute
+}
+
+const ApiV1TasksTaskIdDelegateRouteChildren: ApiV1TasksTaskIdDelegateRouteChildren =
+  {
+    ApiV1TasksTaskIdDelegateCallbackRoute:
+      ApiV1TasksTaskIdDelegateCallbackRoute,
+  }
+
+const ApiV1TasksTaskIdDelegateRouteWithChildren =
+  ApiV1TasksTaskIdDelegateRoute._addFileChildren(
+    ApiV1TasksTaskIdDelegateRouteChildren,
+  )
+
 interface ApiV1TasksTaskIdRouteChildren {
+  ApiV1TasksTaskIdDelegateRoute: typeof ApiV1TasksTaskIdDelegateRouteWithChildren
   ApiV1TasksTaskIdMoveRoute: typeof ApiV1TasksTaskIdMoveRoute
 }
 
 const ApiV1TasksTaskIdRouteChildren: ApiV1TasksTaskIdRouteChildren = {
+  ApiV1TasksTaskIdDelegateRoute: ApiV1TasksTaskIdDelegateRouteWithChildren,
   ApiV1TasksTaskIdMoveRoute: ApiV1TasksTaskIdMoveRoute,
 }
 
@@ -415,6 +552,31 @@ const ApiV1TasksRouteWithChildren = ApiV1TasksRoute._addFileChildren(
   ApiV1TasksRouteChildren,
 )
 
+interface ApiV1DelegateAgentsAgentIdRouteChildren {
+  ApiV1DelegateAgentsAgentIdTestRoute: typeof ApiV1DelegateAgentsAgentIdTestRoute
+}
+
+const ApiV1DelegateAgentsAgentIdRouteChildren: ApiV1DelegateAgentsAgentIdRouteChildren =
+  {
+    ApiV1DelegateAgentsAgentIdTestRoute: ApiV1DelegateAgentsAgentIdTestRoute,
+  }
+
+const ApiV1DelegateAgentsAgentIdRouteWithChildren =
+  ApiV1DelegateAgentsAgentIdRoute._addFileChildren(
+    ApiV1DelegateAgentsAgentIdRouteChildren,
+  )
+
+interface ApiV1DelegateAgentsRouteChildren {
+  ApiV1DelegateAgentsAgentIdRoute: typeof ApiV1DelegateAgentsAgentIdRouteWithChildren
+}
+
+const ApiV1DelegateAgentsRouteChildren: ApiV1DelegateAgentsRouteChildren = {
+  ApiV1DelegateAgentsAgentIdRoute: ApiV1DelegateAgentsAgentIdRouteWithChildren,
+}
+
+const ApiV1DelegateAgentsRouteWithChildren =
+  ApiV1DelegateAgentsRoute._addFileChildren(ApiV1DelegateAgentsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
@@ -429,6 +591,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1EventsRoute: ApiV1EventsRoute,
   ApiV1TasksRoute: ApiV1TasksRouteWithChildren,
   ApiV1WidgetRoute: ApiV1WidgetRoute,
+  ApiV1DelegateAgentsRoute: ApiV1DelegateAgentsRouteWithChildren,
+  ApiV1DelegateProvidersRoute: ApiV1DelegateProvidersRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

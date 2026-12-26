@@ -9,7 +9,12 @@ import {
 } from '~/services/lexorank'
 import { nextOccurrence, isValidDateString } from '~/services/recurrence'
 import { publishUserEvent } from '~/services/events.service'
-import type { RecurrenceRule, ResolvedUser, TaskDTO } from '~/types/todo'
+import type {
+  DelegationStatus,
+  RecurrenceRule,
+  ResolvedUser,
+  TaskDTO,
+} from '~/types/todo'
 import { badRequest, notFound } from './errors'
 
 /**
@@ -27,7 +32,7 @@ import { badRequest, notFound } from './errors'
 type DbOrTx = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>
 
 /** Convert a database row to a TaskDTO. */
-function toTaskDTO(row: typeof tasks.$inferSelect): TaskDTO {
+export function toTaskDTO(row: typeof tasks.$inferSelect): TaskDTO {
   return {
     id: row.id,
     userId: row.userId,
@@ -39,6 +44,13 @@ function toTaskDTO(row: typeof tasks.$inferSelect): TaskDTO {
     position: row.position,
     recurrenceRule: row.recurrenceRule as RecurrenceRule | null,
     createdViaMcp: row.createdViaMcp,
+    delegateAgentId: row.delegateAgentId,
+    delegateAgentName: row.delegateAgentName,
+    delegationStatus: row.delegationStatus as DelegationStatus | null,
+    delegationInstructions: row.delegationInstructions,
+    delegationSummary: row.delegationSummary,
+    delegatedAt: row.delegatedAt?.toISOString() ?? null,
+    delegationCompletedAt: row.delegationCompletedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }

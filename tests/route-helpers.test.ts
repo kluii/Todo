@@ -60,7 +60,7 @@ describe('requireSessionUser', () => {
     if ('response' in result) {
       expect(result.response.status).toBe(403)
       const body = await result.response.json()
-      expect(body.error).toContain('API keys cannot manage API keys')
+      expect(body.error).toBe('API keys are not allowed for this endpoint.')
     }
     expect(mockResolve).not.toHaveBeenCalled()
   })
