@@ -1,3 +1,9 @@
+<div align="center">
+
+[![Klui Todo](./docs/banner.png)](https://todo.klui.fr)
+
+</div>
+
 # Klui Todo
 
 Open-source, self-hosted personal todo app with a calm monochrome week view, real-time sync, and a native MCP server for AI agents. Part of the [Klui](https://klui.fr) ecosystem.
