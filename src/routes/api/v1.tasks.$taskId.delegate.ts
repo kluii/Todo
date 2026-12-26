@@ -24,9 +24,11 @@ function deriveBaseUrl(request: Request): string {
   if (process.env.BETTER_AUTH_URL) {
     return process.env.BETTER_AUTH_URL.replace(/\/+$/, '')
   }
+  const rawProto = request.headers.get('x-forwarded-proto')
+  const fallbackProto = new URL(request.url).protocol.replace(':', '')
+  // Strictly validate: only 'http' or 'https' accepted, else fall back.
   const proto =
-    request.headers.get('x-forwarded-proto') ??
-    new URL(request.url).protocol.replace(':', '')
+    rawProto === 'http' || rawProto === 'https' ? rawProto : fallbackProto
   const host =
     request.headers.get('x-forwarded-host') ??
     request.headers.get('host') ??
