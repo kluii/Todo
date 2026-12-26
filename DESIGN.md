@@ -118,11 +118,12 @@ Tags default to monochrome with 4 border patterns (`solid`, `dashed`, `dotted`, 
 
 ---
 
-## 7. Avatars (Winkfold + Custom PFP Override)
+## 7. Avatars (Minidenticons + Custom PFP Override)
 
-- **Default generated avatar:** `https://winkfold.akoder.xyz/api/avatar?name=<userId>&pack=<WINKFOLD_STYLE>` (default pack: `stamps`; valid packs: `all`, `doodles`, `blocks`, `profiles`, `bloom`, `stamps`, `pixels`, `blots`). Styled in monochrome (`grayscale`).
-- **No editable `avatarSeed`:** Users do not edit their Winkfold seed manually.
-- **Custom PFP upload:** Users may upload a custom photo (PNG/JPEG/WebP, client-resized to 256×256 square, server-validated by magic bytes, max 512 KB, stored in `user.image`) that overrides the Winkfold avatar without grayscale filtering, with a red **Remove photo** button to revert.
+- **Default generated avatar:** local deterministic [minidenticons](https://github.com/laurentpayot/minidenticons) SVG rendered as a `data:image/svg+xml;utf8,` URI — `minidenticon(<userId>, 65, 50)`. No external service; the same seed always yields the same avatar. Styled in monochrome (`grayscale`).
+- **No editable `avatarSeed`:** Users do not edit their identicon seed manually.
+- **Custom PFP upload:** Users may upload a custom photo (PNG/JPEG/WebP, client-resized to 256×256 square, server-validated by magic bytes, max 512 KB, stored in `user.image`) that overrides the generated avatar without grayscale filtering, with a red **Remove photo** button to revert.
+- **SSO avatars:** HTTPS avatar URLs from the Klui Auth issuer (`https://<issuer>/api/avatar/<sub>`) are preserved as-is when SSO is enabled.
 - **Fallback:** Clean monochrome initials circle if the image fails to load, resetting its error state whenever `image` or `userId` changes.
 
 ---
