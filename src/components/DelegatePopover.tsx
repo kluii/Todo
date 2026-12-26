@@ -97,6 +97,8 @@ export function DelegatePopover({
       aria-label="Delegate task"
       className="fixed z-50 rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-4 shadow-2xl"
       style={{ top, left, width: POPOVER_WIDTH }}
+      onKeyDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
     >
       <p className="mb-3 text-sm font-semibold text-[var(--color-fg)]">
         Delegate task
