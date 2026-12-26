@@ -12,7 +12,8 @@ English: see [README.md](./README.md).
 - **Notes Markdown** — aperçu `react-markdown` sécurisé (sans HTML brut) sur chaque tâche.
 - **Synchronisation temps réel** — les Server-Sent Events poussent les changements des agents MCP ou des autres onglets instantanément.
 - **Serveur MCP** — serveur Model Context Protocol natif sur `/api/mcp`. Les agents IA créent, terminent, déplacent et suppriment des tâches sous votre identité.
-- **Clés API** — créez des clés nommées `klui_...` depuis Paramètres pour l'accès des agents.
+- **Clés API** — créez des clés nommées `klui_...` depuis Paramètres pour l’accès des agents.
+- **Délégation (OpenBot)** — déléguez une tâche à un agent IA externe via un webhook signé. L’agent rapporte sa progression via un callback authentifié qui termine automatiquement la tâche.
 - **Design monochrome** — mode sombre par défaut, bascule mode clair. Pas de couleurs d'accent, pas de dégradés. Pile de polices système.
 - **Auto-hébergé** — un seul conteneur Docker + PostgreSQL. Aucun service externe requis.
 
@@ -52,6 +53,8 @@ Ouvrez [http://localhost:3003](http://localhost:3003).
 | `BETTER_AUTH_SECRET` | dev-only | Secret de signature de session. **Requis** en production (32+ caractères). Générer avec `openssl rand -hex 32` |
 | `BETTER_AUTH_URL` | `http://localhost:3003` | URL publique de l'application (pour les callbacks d'auth) |
 | `ALLOW_SIGNUP` | `true` | Mettre à `false` pour désactiver les inscriptions après la création du premier utilisateur |
+| `DELEGATE_ENCRYPTION_KEY` | `BETTER_AUTH_SECRET` | Clé AES-256-GCM pour chiffrer les configurations des agents délégués. Générer avec `openssl rand -hex 32` |
+| `ALLOW_PRIVATE_WEBHOOKS` | `false` | Mettre à `true` pour autoriser les URL de webhook vers des IP privées/RFC1918 (garde-fou SSRF) |
 | `PORT` | `3003` | Port HTTP |
 | `HOST` | `0.0.0.0` | Adresse d'écoute |
 | `NODE_ENV` | `development` | Mettre à `production` pour le déploiement |
@@ -91,7 +94,47 @@ Ajoutez ceci à la configuration de votre client MCP (ex. Claude Code, Cursor, W
 
 Remplacez `<VOTRE_CLE_API>` par la clé créée depuis les Paramètres. La clé n'est affichée qu'une seule fois à la création — conservez-la en sécurité.
 
-Les tâches créées via MCP affichent un discret badge `MCP` dans l'interface et apparaissent en temps réel via SSE.
+Les tâches créées via MCP affichent un discret badge `MCP` dans l’interface et apparaissent en temps réel via SSE.
+
+## Délégation (OpenBot)
+
+Klui Todo peut déléguer une tâche à un agent IA externe (ex. une routine [OpenBot](https://openbot.run)) via un webhook signé. L’agent reçoit les détails de la tâche ainsi qu’une URL de callback, et rapporte sa progression — lorsqu’il marque la tâche `done`, Klui Todo la termine automatiquement (en créant la prochaine récurrence le cas échéant).
+
+### Configuration
+
+1. Ouvrez **Paramètres → Delegate** et cliquez sur **Add agent**.
+2. Choisissez le fournisseur **OpenBot**, donnez un nom à l’agent (ex. `Verso`), et collez son **URL de webhook** et son **secret de signature**.
+3. Cliquez sur **Test** pour vérifier le webhook — un ping réussi affiche `Connected (<latence> ms)`.
+
+Les configurations des agents sont chiffrées au repos avec AES-256-GCM. Le secret de signature ne quitte jamais le serveur et n’est jamais renvoyé par l’API.
+
+### Déléguer une tâche
+
+- **Ordinateur :** survolez une carte de tâche et cliquez sur l’icône **Send**, choisissez un agent, ajoutez des instructions optionnelles, puis cliquez sur **Delegate**.
+- **Mobile :** ouvrez le menu `⋮` de la tâche et choisissez **Delegate to…**.
+- **Panneau de détail :** ouvrez une tâche et utilisez la section **Delegation**.
+
+Une tâche déléguée affiche un badge de statut (`Queued` → `Running` → `Done` / `Failed`). Seule une délégation `failed` peut être relancée (depuis le panneau de détail).
+
+### Callbacks signés
+
+Lors de l’envoi, Klui Todo génère un jeton bearer à usage unique et l’envoie à l’agent avec l’URL de callback `POST /api/v1/tasks/:id/delegate/callback`. L’agent rapporte son statut avec :
+
+```bash
+curl -X POST https://todo.example.com/api/v1/tasks/<TASK_ID>/delegate/callback \
+  -H "Authorization: Bearer <CALLBACK_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "done", "summary": "Résumé markdown optionnel"}'
+```
+
+`status` vaut `running`, `done` ou `failed`. Sur `done`, la tâche est terminée automatiquement. Le jeton est stocké sous forme de hash SHA-256 et effacé aux états terminaux.
+
+### Environnement
+
+| Variable | Défaut | Description |
+| --- | --- | --- |
+| `DELEGATE_ENCRYPTION_KEY` | `BETTER_AUTH_SECRET` | Clé AES-256-GCM pour les configurations d’agents. Générer avec `openssl rand -hex 32` |
+| `ALLOW_PRIVATE_WEBHOOKS` | `false` | Autoriser les URL de webhook vers des IP privées/RFC1918 (désactive le garde-fou SSRF) |
 
 ## API REST
 
@@ -105,6 +148,14 @@ Tous les endpoints sont sous `/api/v1` et nécessitent une authentification (coo
 | `PATCH` | `/api/v1/tasks/:id` | Modifier titre, notes, récurrence ou statut |
 | `DELETE` | `/api/v1/tasks/:id` | Supprimer une tâche |
 | `PATCH` | `/api/v1/tasks/:id/move` | Déplacer une tâche vers une nouvelle date et/ou position |
+| `POST` | `/api/v1/tasks/:id/delegate` | Déléguer une tâche à un agent (`{ agentId, instructions? }`) |
+| `POST` | `/api/v1/tasks/:id/delegate/callback` | Callback de statut de l’agent (jeton Bearer) |
+| `GET` | `/api/v1/delegate/providers` | Lister les fournisseurs de délégation disponibles |
+| `GET` | `/api/v1/delegate/agents` | Lister les agents délégués (session uniquement) |
+| `POST` | `/api/v1/delegate/agents` | Créer un agent délégué (session uniquement) |
+| `PATCH` | `/api/v1/delegate/agents/:id` | Modifier un agent délégué (session uniquement) |
+| `DELETE` | `/api/v1/delegate/agents/:id` | Supprimer un agent délégué (session uniquement) |
+| `POST` | `/api/v1/delegate/agents/:id/test` | Envoyer un ping de test à un agent (session uniquement) |
 | `GET` | `/api/v1/events` | Flux SSE pour les mises à jour en temps réel |
 
 ## Raccourcis clavier

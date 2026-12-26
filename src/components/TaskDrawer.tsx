@@ -8,6 +8,7 @@
 
 import { useState, useEffect } from 'react'
 import ReactMarkdown from 'react-markdown'
+import { Link } from '@tanstack/react-router'
 import {
   Trash2,
   Eye,
@@ -15,9 +16,17 @@ import {
   Check,
   CalendarDays,
   Repeat,
+  Send,
+  RotateCcw,
 } from 'lucide-react'
 import { Modal, ConfirmDialog } from '~/components/Modal'
-import type { TaskDTO, RecurrenceRule } from '~/types/todo'
+import { DelegateForm } from '~/components/DelegateForm'
+import { DelegationBadge } from '~/components/DelegationBadge'
+import type {
+  TaskDTO,
+  RecurrenceRule,
+  DelegateAgentDTO,
+} from '~/types/todo'
 
 interface TaskDrawerProps {
   /** The task being edited, or null when closed. */
@@ -40,6 +49,12 @@ interface TaskDrawerProps {
   onDelete: (taskId: string) => void
   /** Whether a save is in flight. */
   isSaving?: boolean
+  /** Configured delegate agents (enables the delegation section form). */
+  agents?: DelegateAgentDTO[]
+  /** Called when the user delegates (or retries) this task. */
+  onDelegate?: (task: TaskDTO, agentId: string, instructions?: string) => void
+  /** Whether a delegation request is in flight. */
+  isDelegatePending?: boolean
 }
 
 const RECURRENCE_OPTIONS: {
@@ -61,6 +76,9 @@ export function TaskDrawer({
   onToggleComplete,
   onDelete,
   isSaving = false,
+  agents,
+  onDelegate,
+  isDelegatePending = false,
 }: TaskDrawerProps) {
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
@@ -287,6 +305,95 @@ export function TaskDrawer({
                   </p>
                 )}
               </div>
+            )}
+          </div>
+
+          {/* Delegation */}
+          <div className="border-t border-[var(--color-border)] pt-5">
+            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-[var(--color-fg)]">
+              <Send size={14} className="text-[var(--color-muted)]" />
+              Delegation
+            </h3>
+
+            {task.delegationStatus ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-[var(--color-fg)]">
+                    {task.delegateAgentName ?? 'Agent'}
+                  </span>
+                  <DelegationBadge task={task} />
+                </div>
+
+                {task.delegatedAt && (
+                  <p className="text-xs text-[var(--color-muted)] tabular-nums">
+                    Delegated {new Date(task.delegatedAt).toLocaleString()}
+                  </p>
+                )}
+
+                {task.delegationInstructions && (
+                  <div>
+                    <p className="mb-1 text-xs font-medium text-[var(--color-fg-muted)]">
+                      Instructions
+                    </p>
+                    <p className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm text-[var(--color-fg-muted)] whitespace-pre-wrap">
+                      {task.delegationInstructions}
+                    </p>
+                  </div>
+                )}
+
+                {task.delegationSummary && (
+                  <div>
+                    <p className="mb-1 text-xs font-medium text-[var(--color-fg-muted)]">
+                      Summary
+                    </p>
+                    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3">
+                      <div className="prose-sm">
+                        <ReactMarkdown>{task.delegationSummary}</ReactMarkdown>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {task.delegationStatus === 'failed' &&
+                  onDelegate &&
+                  task.delegateAgentId && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onDelegate(
+                          task,
+                          task.delegateAgentId as string,
+                          task.delegationInstructions ?? undefined,
+                        )
+                      }
+                      disabled={isDelegatePending}
+                      className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border-strong)] px-4 py-2 text-sm font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-raised)] disabled:opacity-50 transition-colors"
+                    >
+                      <RotateCcw size={14} />
+                      {isDelegatePending ? 'Retrying…' : 'Retry'}
+                    </button>
+                  )}
+              </div>
+            ) : agents && agents.length > 0 && onDelegate ? (
+              <DelegateForm
+                agents={agents}
+                isPending={isDelegatePending}
+                idPrefix="drawer-delegate"
+                onSubmit={(agentId, instructions) =>
+                  onDelegate(task, agentId, instructions)
+                }
+              />
+            ) : (
+              <p className="text-sm text-[var(--color-muted)]">
+                Configure an agent in{' '}
+                <Link
+                  to="/settings"
+                  className="text-[var(--color-fg-muted)] underline underline-offset-2 hover:text-[var(--color-fg)] transition-colors"
+                >
+                  Settings
+                </Link>{' '}
+                to delegate tasks.
+              </p>
             )}
           </div>
         </div>

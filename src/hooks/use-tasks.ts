@@ -86,6 +86,13 @@ export function useCreateTask(weekStart: string) {
         position: optimisticPosition,
         recurrenceRule: input.recurrence_rule ?? null,
         createdViaMcp: false,
+        delegateAgentId: null,
+        delegateAgentName: null,
+        delegationStatus: null,
+        delegationInstructions: null,
+        delegationSummary: null,
+        delegatedAt: null,
+        delegationCompletedAt: null,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       }

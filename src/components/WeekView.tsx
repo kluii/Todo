@@ -32,7 +32,7 @@ import { DayColumn } from '~/components/DayColumn'
 import { TaskCardOverlay } from '~/components/TaskCard'
 import { getWeekDays, todayString } from '~/lib/date-utils'
 import { compareRanks } from '~/services/lexorank'
-import type { TaskDTO } from '~/types/todo'
+import type { TaskDTO, DelegateAgentDTO } from '~/types/todo'
 import type { MoveTaskVars } from '~/hooks/use-tasks'
 
 interface WeekViewProps {
@@ -44,6 +44,10 @@ interface WeekViewProps {
   onToggleTask: (task: TaskDTO) => void
   onAddTask: (date: string, title: string) => void
   onMoveTask: (vars: MoveTaskVars) => void
+  /** Configured delegate agents (enables quick-delegate on cards). */
+  agents?: DelegateAgentDTO[]
+  /** Called when the user delegates a task to an agent. */
+  onDelegate?: (task: TaskDTO, agentId: string, instructions?: string) => void
 }
 
 /**
@@ -96,6 +100,8 @@ export function WeekView({
   onToggleTask,
   onAddTask,
   onMoveTask,
+  agents,
+  onDelegate,
 }: WeekViewProps) {
   const [activeTask, setActiveTask] = useState<TaskDTO | null>(null)
 
@@ -215,6 +221,8 @@ export function WeekView({
             onOpenTask={onOpenTask}
             onToggleTask={onToggleTask}
             onAddTask={onAddTask}
+            agents={agents}
+            onDelegate={onDelegate}
           />
         ))}
       </div>
