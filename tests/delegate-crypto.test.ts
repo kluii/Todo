@@ -74,6 +74,35 @@ describe('delegate/crypto', () => {
       expect(() => decryptConfig('v1:only:three')).toThrow('Invalid encrypted config format')
     })
 
+    it('rejects a truncated 4-byte auth tag', () => {
+      const encrypted = encryptConfig('secret data')
+      const parts = encrypted.split(':')
+      // Replace the 16-byte tag with a truncated 4-byte tag
+      const shortTag = Buffer.from(parts[2], 'base64').subarray(0, 4)
+      parts[2] = shortTag.toString('base64')
+      const truncated = parts.join(':')
+      expect(() => decryptConfig(truncated)).toThrow('Invalid auth tag length')
+    })
+
+    it('rejects an invalid IV length', () => {
+      const encrypted = encryptConfig('secret data')
+      const parts = encrypted.split(':')
+      // Replace the 12-byte IV with an 8-byte IV
+      const shortIv = Buffer.from(parts[1], 'base64').subarray(0, 8)
+      parts[1] = shortIv.toString('base64')
+      const badIv = parts.join(':')
+      expect(() => decryptConfig(badIv)).toThrow('Invalid IV length')
+    })
+
+    it('falls back to BETTER_AUTH_SECRET when DELEGATE_ENCRYPTION_KEY is empty string', () => {
+      process.env.DELEGATE_ENCRYPTION_KEY = ''
+      process.env.BETTER_AUTH_SECRET = 'fallback-secret'
+      resetCryptoKeyCache()
+      const encrypted = encryptConfig('test')
+      expect(decryptConfig(encrypted)).toBe('test')
+      delete process.env.BETTER_AUTH_SECRET
+    })
+
     it('throws when no key is configured', () => {
       delete process.env.DELEGATE_ENCRYPTION_KEY
       delete process.env.BETTER_AUTH_SECRET

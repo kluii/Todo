@@ -1,5 +1,15 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { createHmac } from 'node:crypto'
+
+// Mock the SSRF guard's async DNS check — tests use fake hostnames.
+vi.mock('~/services/delegate/url-guard', async (importOriginal) => {
+  const original = await importOriginal<typeof import('~/services/delegate/url-guard')>()
+  return {
+    ...original,
+    assertSafeWebhookUrl: vi.fn().mockResolvedValue(undefined),
+  }
+})
+
 import { openbotProvider } from '~/services/delegate/providers/openbot.provider'
 import type { ProviderConfig } from '~/services/delegate/providers/types'
 
@@ -195,6 +205,15 @@ describe('delegate/providers/openbot', () => {
       const result = await openbotProvider.sendDelegation(TEST_CONFIG, payload)
       expect(result.ok).toBe(false)
       expect(result.error).toContain('Network error')
+    })
+
+    it('passes redirect: "error" to fetch (prevents redirect-based SSRF bypass)', async () => {
+      mockFetch().mockResolvedValue(new Response('{}', { status: 200 }))
+
+      await openbotProvider.sendDelegation(TEST_CONFIG, payload)
+
+      const [, init] = mockFetch().mock.calls[0]
+      expect(init.redirect).toBe('error')
     })
   })
 

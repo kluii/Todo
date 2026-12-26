@@ -21,6 +21,16 @@ vi.mock('~/services/events.service', () => ({
   EVENTS_CHANNEL: 'klui_todo_events',
 }))
 
+// Mock the SSRF guard's async DNS check — tests use fake hostnames.
+vi.mock('~/services/delegate/url-guard', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('~/services/delegate/url-guard')>()
+  return {
+    ...original,
+    assertSafeWebhookUrl: vi.fn().mockResolvedValue(undefined),
+  }
+})
+
 // Mock fetch for provider dispatch
 vi.stubGlobal('fetch', vi.fn())
 
@@ -284,9 +294,16 @@ describe('delegate.service — testAgent', () => {
 
 describe('delegate.service — delegateTask', () => {
   it('rejects when task already queued (409)', async () => {
+    // getOwnedTaskRow → task with status 'queued'
+    // getOwnedAgent → agent
+    // conditional UPDATE → returns [] (0 rows, already delegated)
+    // getOwnedTaskRow (re-read for error message) → task still 'queued'
     mockDb.select
       .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'queued' })]))
       .mockReturnValueOnce(makeQuery([makeAgentRow()]))
+      .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'queued' })]))
+    mockDb.update.mockReturnValue(makeQuery([]))
+
     await expect(
       delegateTask(USER_ID, TASK_ID, AGENT_ID, null, 'https://klui.example.com'),
     ).rejects.toThrow('already delegated')
@@ -296,6 +313,9 @@ describe('delegate.service — delegateTask', () => {
     mockDb.select
       .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'running' })]))
       .mockReturnValueOnce(makeQuery([makeAgentRow()]))
+      .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'running' })]))
+    mockDb.update.mockReturnValue(makeQuery([]))
+
     await expect(
       delegateTask(USER_ID, TASK_ID, AGENT_ID, null, 'https://klui.example.com'),
     ).rejects.toThrow('already delegated')
@@ -305,6 +325,9 @@ describe('delegate.service — delegateTask', () => {
     mockDb.select
       .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'done' })]))
       .mockReturnValueOnce(makeQuery([makeAgentRow()]))
+      .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'done' })]))
+    mockDb.update.mockReturnValue(makeQuery([]))
+
     await expect(
       delegateTask(USER_ID, TASK_ID, AGENT_ID, null, 'https://klui.example.com'),
     ).rejects.toThrow('already delegated')
@@ -315,7 +338,10 @@ describe('delegate.service — delegateTask', () => {
       .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'failed' })]))
       .mockReturnValueOnce(makeQuery([makeAgentRow()]))
       .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'queued' })]))
-    mockDb.update.mockReturnValue(makeQuery([]))
+    // Conditional UPDATE succeeds (returns the claimed row)
+    mockDb.update.mockReturnValue(
+      makeQuery([makeTaskRow({ delegationStatus: 'queued' })]),
+    )
     mockFetch.mockResolvedValue(new Response('{}', { status: 200 }))
 
     const result = await delegateTask(
@@ -334,7 +360,10 @@ describe('delegate.service — delegateTask', () => {
       .mockReturnValueOnce(makeQuery([makeTaskRow()]))
       .mockReturnValueOnce(makeQuery([makeAgentRow()]))
       .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'failed' })]))
-    mockDb.update.mockReturnValue(makeQuery([]))
+    // First UPDATE (claim) succeeds, second UPDATE (rollback) returns []
+    mockDb.update
+      .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'queued' })]))
+      .mockReturnValueOnce(makeQuery([]))
     mockFetch.mockResolvedValue(new Response('{}', { status: 500 }))
 
     const result = await delegateTask(
@@ -356,7 +385,9 @@ describe('delegate.service — delegateTask', () => {
       .mockReturnValueOnce(makeQuery([makeTaskRow()]))
       .mockReturnValueOnce(makeQuery([makeAgentRow()]))
       .mockReturnValueOnce(makeQuery([makeTaskRow({ delegationStatus: 'queued' })]))
-    mockDb.update.mockReturnValue(makeQuery([]))
+    mockDb.update.mockReturnValue(
+      makeQuery([makeTaskRow({ delegationStatus: 'queued' })]),
+    )
     mockFetch.mockResolvedValue(new Response('{}', { status: 200 }))
 
     await delegateTask(USER_ID, TASK_ID, AGENT_ID, null, 'https://klui.example.com')
@@ -426,24 +457,23 @@ describe('delegate.service — handleDelegationCallback', () => {
   })
 
   it('updates to running status', async () => {
-    mockDb.select
-      .mockReturnValueOnce(
-        makeQuery([
-          makeTaskRow({
-            delegationTokenHash: validTokenHash,
-            delegationStatus: 'queued',
-          }),
-        ]),
-      )
-      .mockReturnValueOnce(
-        makeQuery([
-          makeTaskRow({
-            delegationTokenHash: validTokenHash,
-            delegationStatus: 'running',
-          }),
-        ]),
-      )
-    mockDb.update.mockReturnValue(makeQuery([]))
+    mockDb.select.mockReturnValueOnce(
+      makeQuery([
+        makeTaskRow({
+          delegationTokenHash: validTokenHash,
+          delegationStatus: 'queued',
+        }),
+      ]),
+    )
+    // Conditional UPDATE ... RETURNING returns the updated row
+    mockDb.update.mockReturnValue(
+      makeQuery([
+        makeTaskRow({
+          delegationTokenHash: validTokenHash,
+          delegationStatus: 'running',
+        }),
+      ]),
+    )
 
     const result = await handleDelegationCallback(TASK_ID, validToken, {
       status: 'running',
@@ -457,24 +487,22 @@ describe('delegate.service — handleDelegationCallback', () => {
   })
 
   it('updates to failed and clears token', async () => {
-    mockDb.select
-      .mockReturnValueOnce(
-        makeQuery([
-          makeTaskRow({
-            delegationTokenHash: validTokenHash,
-            delegationStatus: 'running',
-          }),
-        ]),
-      )
-      .mockReturnValueOnce(
-        makeQuery([
-          makeTaskRow({
-            delegationTokenHash: null,
-            delegationStatus: 'failed',
-          }),
-        ]),
-      )
-    mockDb.update.mockReturnValue(makeQuery([]))
+    mockDb.select.mockReturnValueOnce(
+      makeQuery([
+        makeTaskRow({
+          delegationTokenHash: validTokenHash,
+          delegationStatus: 'running',
+        }),
+      ]),
+    )
+    mockDb.update.mockReturnValue(
+      makeQuery([
+        makeTaskRow({
+          delegationTokenHash: null,
+          delegationStatus: 'failed',
+        }),
+      ]),
+    )
 
     const result = await handleDelegationCallback(TASK_ID, validToken, {
       status: 'failed',
@@ -483,7 +511,24 @@ describe('delegate.service — handleDelegationCallback', () => {
     expect(result.delegationStatus).toBe('failed')
   })
 
-  it('auto-completes task on done', async () => {
+  it('returns 409 when conditional update matches zero rows (concurrent change)', async () => {
+    mockDb.select.mockReturnValueOnce(
+      makeQuery([
+        makeTaskRow({
+          delegationTokenHash: validTokenHash,
+          delegationStatus: 'queued',
+        }),
+      ]),
+    )
+    // Conditional UPDATE returns [] — a concurrent callback already changed state
+    mockDb.update.mockReturnValue(makeQuery([]))
+
+    await expect(
+      handleDelegationCallback(TASK_ID, validToken, { status: 'running' }),
+    ).rejects.toThrow('concurrently')
+  })
+
+  it('auto-completes task on done without duplicate SSE', async () => {
     mockDb.select
       .mockReturnValueOnce(
         makeQuery([
@@ -493,16 +538,14 @@ describe('delegate.service — handleDelegationCallback', () => {
           }),
         ]),
       )
-      // completeTask reads the task
+      // completeTask reads the task (inside transaction)
       .mockReturnValueOnce(makeQuery([makeTaskRow({ completed: false })]))
-      // completeTask conditional update
-      .mockReturnValueOnce(
-        makeQuery([makeTaskRow({ completed: true, delegationStatus: 'done' })]),
-      )
       // final read after callback
       .mockReturnValueOnce(
         makeQuery([makeTaskRow({ completed: true, delegationStatus: 'done' })]),
       )
+    // First UPDATE: delegation status → done (returns updated row)
+    // Then completeTask runs in a transaction using the same mockDb
     mockDb.update.mockReturnValue(
       makeQuery([makeTaskRow({ completed: true, delegationStatus: 'done' })]),
     )
@@ -512,6 +555,9 @@ describe('delegate.service — handleDelegationCallback', () => {
       summary: 'All done',
     })
     expect(result.delegationStatus).toBe('done')
+    // completeTask publishes task.completed — no extra task.updated from callback
+    const publishedTypes = mockPublish.mock.calls.map((c) => c[1].type)
+    expect(publishedTypes).not.toContain('task.updated')
   })
 
   it('returns 404 for nonexistent task', async () => {
