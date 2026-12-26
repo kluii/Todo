@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto'
-import { validateWebhookUrl } from '../url-guard'
+import { assertSafeWebhookUrl, validateWebhookUrl } from '../url-guard'
 import type {
   DelegateProvider,
   DelegationDispatchResult,
@@ -68,12 +68,22 @@ async function postSigned(
   const rawBody = JSON.stringify(body)
   const headers = buildHeaders(config.signingSecret, rawBody)
 
+  // Re-resolve DNS and validate every address right before fetch to
+  // prevent DNS-rebinding bypasses of the string-level URL guard.
+  try {
+    await assertSafeWebhookUrl(config.webhookUrl)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    return { ok: false, statusCode: 0, error: `Blocked by SSRF guard: ${msg}` }
+  }
+
   let response: Response
   try {
     response = await fetch(config.webhookUrl, {
       method: 'POST',
       headers,
       body: rawBody,
+      redirect: 'error',
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
   } catch (err) {
