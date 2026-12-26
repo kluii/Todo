@@ -1,3 +1,9 @@
+<div align="center">
+
+[![Klui Todo](./docs/banner.png)](https://todo.klui.fr)
+
+</div>
+
 # Klui Todo
 
 Application de liste de tâches personnelle, open-source et auto-hébergée, avec une vue semaine monochrome et apaisante, une synchronisation en temps réel, et un serveur MCP natif pour les agents IA. Partie de l'écosystème [Klui](https://klui.fr).
