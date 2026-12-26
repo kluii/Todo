@@ -55,6 +55,9 @@ export interface ApiKeyWithSecret extends ApiKeySummary {
 /** Recurrence rule for a repeating task. */
 export type RecurrenceRule = 'daily' | 'weekdays' | 'weekly' | 'monthly'
 
+/** Delegation status for a task delegated to an external agent. */
+export type DelegationStatus = 'queued' | 'running' | 'done' | 'failed'
+
 /** Task DTO returned by all REST and MCP endpoints. */
 export interface TaskDTO {
   id: string
@@ -69,6 +72,20 @@ export interface TaskDTO {
   position: string
   recurrenceRule: RecurrenceRule | null
   createdViaMcp: boolean
+  /** ID of the delegate agent this task was delegated to, if any. */
+  delegateAgentId: string | null
+  /** Display name of the delegate agent at delegation time. */
+  delegateAgentName: string | null
+  /** Current delegation status, or null when not delegated. */
+  delegationStatus: DelegationStatus | null
+  /** Instructions given to the delegate agent. */
+  delegationInstructions: string | null
+  /** Summary returned by the delegate agent on completion/failure. */
+  delegationSummary: string | null
+  /** ISO timestamp when the task was delegated. */
+  delegatedAt: string | null
+  /** ISO timestamp when the delegation reached a terminal state. */
+  delegationCompletedAt: string | null
   createdAt: string
   updatedAt: string
 }
