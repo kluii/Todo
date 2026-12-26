@@ -91,6 +91,58 @@ export interface TaskDTO {
 }
 
 // ---------------------------------------------------------------------------
+// Delegate agents
+// ---------------------------------------------------------------------------
+
+/** Safe DTO for a delegate agent — never includes the signing secret. */
+export interface DelegateAgentDTO {
+  id: string
+  provider: string
+  name: string
+  webhookUrl: string
+  webhookHost: string
+  hasSecret: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+/** Public metadata for a registered delegate provider. */
+export interface DelegateProviderDTO {
+  id: string
+  label: string
+  description: string
+}
+
+/** Result of a test ping to a delegate agent's webhook. */
+export interface DelegateTestResult {
+  ok: boolean
+  statusCode?: number
+  latencyMs: number
+  error?: string
+}
+
+/** Input for creating a delegate agent. */
+export interface CreateDelegateAgentInput {
+  provider: string
+  name: string
+  webhookUrl: string
+  signingSecret: string
+}
+
+/** Input for updating a delegate agent. Empty signingSecret keeps the current one. */
+export interface UpdateDelegateAgentInput {
+  name?: string
+  webhookUrl?: string
+  signingSecret?: string
+}
+
+/** Result of delegating a task to an agent. */
+export interface DelegateTaskResult {
+  task: TaskDTO
+  dispatchError?: string
+}
+
+// ---------------------------------------------------------------------------
 // Public runtime config
 // ---------------------------------------------------------------------------
 

@@ -9,9 +9,15 @@
 import type {
   ApiKeySummary,
   ApiKeyWithSecret,
+  CreateDelegateAgentInput,
+  DelegateAgentDTO,
+  DelegateProviderDTO,
+  DelegateTaskResult,
+  DelegateTestResult,
   PublicConfigDTO,
   TaskDTO,
   TodoEvent,
+  UpdateDelegateAgentInput,
   UserDTO,
 } from '~/types/todo'
 
@@ -212,6 +218,78 @@ export async function moveTask(
     { method: 'PATCH', body: input },
   )
   return task
+}
+
+// ---------------------------------------------------------------------------
+// Delegate agents
+// ---------------------------------------------------------------------------
+
+/** GET /api/v1/delegate/providers — list available delegate providers. */
+export async function listDelegateProviders(): Promise<DelegateProviderDTO[]> {
+  const { providers } = await request<{ providers: DelegateProviderDTO[] }>(
+    '/api/v1/delegate/providers',
+  )
+  return providers
+}
+
+/** GET /api/v1/delegate/agents — list the current user's delegate agents. */
+export async function listDelegateAgents(): Promise<DelegateAgentDTO[]> {
+  const { agents } = await request<{ agents: DelegateAgentDTO[] }>(
+    '/api/v1/delegate/agents',
+  )
+  return agents
+}
+
+/** POST /api/v1/delegate/agents — create a delegate agent. */
+export async function createDelegateAgent(
+  input: CreateDelegateAgentInput,
+): Promise<DelegateAgentDTO> {
+  const { agent } = await request<{ agent: DelegateAgentDTO }>(
+    '/api/v1/delegate/agents',
+    { method: 'POST', body: input },
+  )
+  return agent
+}
+
+/** PATCH /api/v1/delegate/agents/:id — update a delegate agent. */
+export async function updateDelegateAgent(
+  agentId: string,
+  input: UpdateDelegateAgentInput,
+): Promise<DelegateAgentDTO> {
+  const { agent } = await request<{ agent: DelegateAgentDTO }>(
+    `/api/v1/delegate/agents/${encodeURIComponent(agentId)}`,
+    { method: 'PATCH', body: input },
+  )
+  return agent
+}
+
+/** DELETE /api/v1/delegate/agents/:id — delete a delegate agent. */
+export async function deleteDelegateAgent(agentId: string): Promise<void> {
+  await request<{ ok: true }>(
+    `/api/v1/delegate/agents/${encodeURIComponent(agentId)}`,
+    { method: 'DELETE' },
+  )
+}
+
+/** POST /api/v1/delegate/agents/:id/test — send a test ping to an agent. */
+export async function testDelegateAgent(
+  agentId: string,
+): Promise<DelegateTestResult> {
+  return request<DelegateTestResult>(
+    `/api/v1/delegate/agents/${encodeURIComponent(agentId)}/test`,
+    { method: 'POST' },
+  )
+}
+
+/** POST /api/v1/tasks/:id/delegate — delegate a task to an agent. */
+export async function delegateTask(
+  taskId: string,
+  input: { agentId: string; instructions?: string },
+): Promise<DelegateTaskResult> {
+  return request<DelegateTaskResult>(
+    `/api/v1/tasks/${encodeURIComponent(taskId)}/delegate`,
+    { method: 'POST', body: input },
+  )
 }
 
 // ---------------------------------------------------------------------------
