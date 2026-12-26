@@ -21,8 +21,8 @@ import { sql } from 'drizzle-orm'
  * - `role` — server-wide role (`admin` | `user`). The very first registered
  *   user is promoted to `admin` automatically (see `src/lib/auth.ts`).
  * - `image` — optional custom profile picture as a validated data URL
- *   (PNG/JPEG/WebP, <= 512 KB). When null, the Winkfold generated avatar
- *   is used.
+ *   (PNG/JPEG/WebP, <= 512 KB). When null, a generated minidenticon
+ *   avatar is used.
  */
 export const user = pgTable('user', {
   id: text('id').primaryKey(),

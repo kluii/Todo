@@ -8,7 +8,7 @@ import { errorResponse, parseBody, requireUser } from './-helpers'
  * `/api/me/avatar` — custom profile picture management.
  *
  * POST   -> body `{ dataUrl: string }` -> `{ user: UserDTO }`
- * DELETE -> `{ user: UserDTO }` (reverts to generated Winkfold avatar)
+ * DELETE -> `{ user: UserDTO }` (reverts to generated minidenticon avatar)
  *
  * The data URL is validated server-side: MIME allowlist (PNG/JPEG/WebP),
  * valid base64, decoded size <= 512 KB, and magic bytes verified so

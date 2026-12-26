@@ -78,7 +78,7 @@ export async function setAvatar(
 
 /**
  * Remove the current user's custom avatar, reverting to the generated
- * Winkfold avatar.
+ * minidenticon avatar.
  *
  * @param user - The authenticated caller.
  * @returns The updated user DTO.
