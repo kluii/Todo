@@ -22,6 +22,7 @@ import {
 const SALT = 'klui-todo-delegate-v1'
 const KEY_LENGTH = 32 // AES-256
 const IV_LENGTH = 12 // GCM standard nonce size
+const AUTH_TAG_LENGTH = 16 // GCM full auth tag
 const VERSION = 'v1'
 
 let cachedKey: Buffer | null = null
@@ -30,7 +31,7 @@ let cachedKey: Buffer | null = null
 function getKey(): Buffer {
   if (cachedKey) return cachedKey
   const secret =
-    process.env.DELEGATE_ENCRYPTION_KEY ?? process.env.BETTER_AUTH_SECRET
+    process.env.DELEGATE_ENCRYPTION_KEY || process.env.BETTER_AUTH_SECRET
   if (!secret) {
     throw new Error(
       'DELEGATE_ENCRYPTION_KEY or BETTER_AUTH_SECRET must be set for delegate config encryption',
@@ -81,7 +82,19 @@ export function decryptConfig(payload: string): string {
   const iv = Buffer.from(parts[1], 'base64')
   const tag = Buffer.from(parts[2], 'base64')
   const encrypted = Buffer.from(parts[3], 'base64')
-  const decipher = createDecipheriv('aes-256-gcm', key, iv)
+
+  if (iv.length !== IV_LENGTH) {
+    throw new Error(`Invalid IV length: expected ${IV_LENGTH}, got ${iv.length}`)
+  }
+  if (tag.length !== AUTH_TAG_LENGTH) {
+    throw new Error(
+      `Invalid auth tag length: expected ${AUTH_TAG_LENGTH}, got ${tag.length}`,
+    )
+  }
+
+  const decipher = createDecipheriv('aes-256-gcm', key, iv, {
+    authTagLength: AUTH_TAG_LENGTH,
+  })
   decipher.setAuthTag(tag)
   return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString(
     'utf8',
