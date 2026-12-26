@@ -79,7 +79,6 @@ export interface TaskDTO {
 
 export interface PublicConfigDTO {
   allowSignup: boolean
-  winkfoldStyle: string
   hasUsers: boolean
   /** True when Klui Auth OIDC SSO is configured (all 3 env vars set). */
   kluiAuthEnabled: boolean

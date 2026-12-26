@@ -52,7 +52,6 @@ Ouvrez [http://localhost:3003](http://localhost:3003).
 | `BETTER_AUTH_SECRET` | dev-only | Secret de signature de session. **Requis** en production (32+ caractères). Générer avec `openssl rand -hex 32` |
 | `BETTER_AUTH_URL` | `http://localhost:3003` | URL publique de l'application (pour les callbacks d'auth) |
 | `ALLOW_SIGNUP` | `true` | Mettre à `false` pour désactiver les inscriptions après la création du premier utilisateur |
-| `WINKFOLD_STYLE` | `stamps` | Pack de style d'avatar : `all`, `doodles`, `blocks`, `profiles`, `bloom`, `stamps`, `pixels`, `blots` |
 | `PORT` | `3003` | Port HTTP |
 | `HOST` | `0.0.0.0` | Adresse d'écoute |
 | `NODE_ENV` | `development` | Mettre à `production` pour le déploiement |

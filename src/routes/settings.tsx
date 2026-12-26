@@ -1,10 +1,11 @@
 /**
  * Settings page — profile, avatar, change password, and API keys.
  *
- * Profile: preview current avatar (Winkfold default or custom), upload
- * a custom PNG/JPEG/WebP (<= 512 KB), reset to Winkfold default, and edit
- * the display name. When Klui Auth SSO is enabled, profile fields are
- * read-only with a link to manage them at the identity provider.
+ * Profile: preview current avatar (generated minidenticon or custom),
+ * upload a custom PNG/JPEG/WebP (<= 512 KB), reset to the generated
+ * avatar, and edit the display name. When Klui Auth SSO is enabled,
+ * profile fields are read-only with a link to manage them at the
+ * identity provider.
  *
  * Password: change password form with live strength checklist. Hidden
  * when Klui Auth SSO is enabled (no local password).
@@ -32,7 +33,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { Navbar } from '~/components/Navbar'
-import { Avatar, useWinkfoldStyle } from '~/components/Avatar'
+import { Avatar } from '~/components/Avatar'
 import { ConfirmDialog } from '~/components/Modal'
 import { useToast } from '~/components/Toast'
 import { authClient } from '~/lib/auth-client'
@@ -90,7 +91,6 @@ function resizeImageToDataUrl(file: File, size = 256): Promise<string> {
 function SettingsPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const winkfoldStyle = useWinkfoldStyle()
   const { toast } = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -433,7 +433,7 @@ function SettingsPage() {
                   )}
                 </div>
                 <span className="text-xs text-[var(--color-muted)]">
-                  {me?.image ? 'Custom photo' : `Winkfold: ${winkfoldStyle}`}
+                  {me?.image ? 'Custom photo' : 'Generated avatar'}
                 </span>
               </div>
 
@@ -717,7 +717,7 @@ function SettingsPage() {
         onClose={() => setConfirmRemoveAvatar(false)}
         onConfirm={() => removeAvatarMutation.mutate()}
         title="Remove Photo"
-        message="Remove your custom profile picture? Your generated Winkfold avatar will be shown instead."
+        message="Remove your custom profile picture? Your generated avatar will be shown instead."
         confirmLabel="Remove Photo"
       />
     </div>
