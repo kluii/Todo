@@ -106,7 +106,7 @@ export async function uploadAvatar(dataUrl: string): Promise<UserDTO> {
   return user
 }
 
-/** DELETE /api/me/avatar — remove custom PFP, revert to Winkfold. */
+/** DELETE /api/me/avatar — remove custom PFP, revert to generated avatar. */
 export async function removeAvatar(): Promise<UserDTO> {
   const { user } = await request<{ user: UserDTO }>('/api/me/avatar', {
     method: 'DELETE',
