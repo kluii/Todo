@@ -21,10 +21,25 @@ export const Route = createRootRouteWithContext<{
       { title: 'Klui Todo' },
       {
         name: 'description',
-        content: 'Open-source, self-hosted personal todo app.',
+        content: 'Open-source, self-hosted personal todo & week agenda.',
       },
       { property: 'og:title', content: 'Klui Todo' },
+      {
+        property: 'og:description',
+        content: 'Open-source, self-hosted personal todo & week agenda.',
+      },
       { property: 'og:type', content: 'website' },
+      { property: 'og:image', content: '/api/og/default' },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:alt', content: 'Klui Todo' },
+      { name: 'twitter:card', content: 'summary_large_image' },
+      { name: 'twitter:title', content: 'Klui Todo' },
+      {
+        name: 'twitter:description',
+        content: 'Open-source, self-hosted personal todo & week agenda.',
+      },
+      { name: 'twitter:image', content: '/api/og/default' },
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
