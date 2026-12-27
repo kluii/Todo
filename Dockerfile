@@ -35,6 +35,8 @@ COPY --from=builder /app/drizzle ./drizzle
 COPY --from=builder /app/scripts/migrate.mjs ./scripts/migrate.mjs
 COPY --from=builder /app/scripts/serve.mjs ./scripts/serve.mjs
 COPY --from=builder /app/scripts/lib ./scripts/lib
+# OG image renderer assets: fonts (TTF for Satori) and logo SVG.
+COPY --from=builder /app/assets ./assets
 COPY --from=builder /app/public ./public
 COPY docker/entrypoint.sh ./entrypoint.sh
 RUN chmod +x ./entrypoint.sh
