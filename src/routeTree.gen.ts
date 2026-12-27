@@ -21,6 +21,7 @@ import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiKeysKeyIdRouteImport } from './routes/api/keys.$keyId'
 import { Route as ApiMeAvatarRouteImport } from './routes/api/me.avatar'
+import { Route as ApiOgDefaultRouteImport } from './routes/api/og.default'
 import { Route as ApiV1EventsRouteImport } from './routes/api/v1.events'
 import { Route as ApiV1TasksRouteImport } from './routes/api/v1.tasks'
 import { Route as ApiV1WidgetRouteImport } from './routes/api/v1.widget'
@@ -92,6 +93,11 @@ const ApiMeAvatarRoute = ApiMeAvatarRouteImport.update({
   id: '/avatar',
   path: '/avatar',
   getParentRoute: () => ApiMeRoute,
+} as any)
+const ApiOgDefaultRoute = ApiOgDefaultRouteImport.update({
+  id: '/api/og/default',
+  path: '/api/og/default',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1EventsRoute = ApiV1EventsRouteImport.update({
   id: '/api/v1/events',
@@ -166,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/keys/$keyId': typeof ApiKeysKeyIdRoute
   '/api/me/avatar': typeof ApiMeAvatarRoute
+  '/api/og/default': typeof ApiOgDefaultRoute
   '/api/v1/events': typeof ApiV1EventsRoute
   '/api/v1/tasks': typeof ApiV1TasksRouteWithChildren
   '/api/v1/widget': typeof ApiV1WidgetRoute
@@ -191,6 +198,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/keys/$keyId': typeof ApiKeysKeyIdRoute
   '/api/me/avatar': typeof ApiMeAvatarRoute
+  '/api/og/default': typeof ApiOgDefaultRoute
   '/api/v1/events': typeof ApiV1EventsRoute
   '/api/v1/tasks': typeof ApiV1TasksRouteWithChildren
   '/api/v1/widget': typeof ApiV1WidgetRoute
@@ -217,6 +225,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/keys/$keyId': typeof ApiKeysKeyIdRoute
   '/api/me/avatar': typeof ApiMeAvatarRoute
+  '/api/og/default': typeof ApiOgDefaultRoute
   '/api/v1/events': typeof ApiV1EventsRoute
   '/api/v1/tasks': typeof ApiV1TasksRouteWithChildren
   '/api/v1/widget': typeof ApiV1WidgetRoute
@@ -244,6 +253,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/keys/$keyId'
     | '/api/me/avatar'
+    | '/api/og/default'
     | '/api/v1/events'
     | '/api/v1/tasks'
     | '/api/v1/widget'
@@ -269,6 +279,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/keys/$keyId'
     | '/api/me/avatar'
+    | '/api/og/default'
     | '/api/v1/events'
     | '/api/v1/tasks'
     | '/api/v1/widget'
@@ -294,6 +305,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/keys/$keyId'
     | '/api/me/avatar'
+    | '/api/og/default'
     | '/api/v1/events'
     | '/api/v1/tasks'
     | '/api/v1/widget'
@@ -318,6 +330,7 @@ export interface RootRouteChildren {
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMeRoute: typeof ApiMeRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiOgDefaultRoute: typeof ApiOgDefaultRoute
   ApiV1EventsRoute: typeof ApiV1EventsRoute
   ApiV1TasksRoute: typeof ApiV1TasksRouteWithChildren
   ApiV1WidgetRoute: typeof ApiV1WidgetRoute
@@ -410,6 +423,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/me/avatar'
       preLoaderRoute: typeof ApiMeAvatarRouteImport
       parentRoute: typeof ApiMeRoute
+    }
+    '/api/og/default': {
+      id: '/api/og/default'
+      path: '/api/og/default'
+      fullPath: '/api/og/default'
+      preLoaderRoute: typeof ApiOgDefaultRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/v1/events': {
       id: '/api/v1/events'
@@ -588,6 +608,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMcpRoute: ApiMcpRoute,
   ApiMeRoute: ApiMeRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiOgDefaultRoute: ApiOgDefaultRoute,
   ApiV1EventsRoute: ApiV1EventsRoute,
   ApiV1TasksRoute: ApiV1TasksRouteWithChildren,
   ApiV1WidgetRoute: ApiV1WidgetRoute,
