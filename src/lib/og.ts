@@ -36,32 +36,43 @@ const COLOR_FG_MUTED = '#a1a1aa'
 let fontsPromise: Promise<Buffer[]> | null = null
 let wasmPromise: Promise<void> | null = null
 let logoDataUriCache: string | null = null
+let pngPromise: Promise<Uint8Array<ArrayBuffer>> | null = null
 
 function loadFonts(): Promise<Buffer[]> {
   if (!fontsPromise) {
-    fontsPromise = Promise.resolve().then(() => {
-      const dir = join(process.cwd(), 'assets', 'fonts')
-      return [
-        readFileSync(join(dir, 'Inter-Regular.ttf')),
-        readFileSync(join(dir, 'Inter-SemiBold.ttf')),
-      ]
-    })
+    fontsPromise = Promise.resolve()
+      .then(() => {
+        const dir = join(process.cwd(), 'assets', 'fonts')
+        return [
+          readFileSync(join(dir, 'Inter-Regular.ttf')),
+          readFileSync(join(dir, 'Inter-SemiBold.ttf')),
+        ]
+      })
+      .catch((err) => {
+        fontsPromise = null
+        throw err
+      })
   }
   return fontsPromise
 }
 
 function initResvgWasm(): Promise<void> {
   if (!wasmPromise) {
-    wasmPromise = Promise.resolve().then(() => {
-      const wasmPath = join(
-        process.cwd(),
-        'node_modules',
-        '@resvg',
-        'resvg-wasm',
-        'index_bg.wasm',
-      )
-      return initWasm(readFileSync(wasmPath))
-    })
+    wasmPromise = Promise.resolve()
+      .then(() => {
+        const wasmPath = join(
+          process.cwd(),
+          'node_modules',
+          '@resvg',
+          'resvg-wasm',
+          'index_bg.wasm',
+        )
+        return initWasm(readFileSync(wasmPath))
+      })
+      .catch((err) => {
+        wasmPromise = null
+        throw err
+      })
   }
   return wasmPromise
 }
@@ -122,8 +133,24 @@ function buildLogoRow(): ReactNode {
  * top row (logo + "Todo" label), center ("Klui Todo" title), bottom
  * (subtitle). Used for `/api/og/default` as the site-wide default
  * `og:image`.
+ *
+ * The result is memoized in a module-level promise: subsequent calls
+ * return the same rendered PNG without re-running Satori + resvg-wasm.
+ * A failed render clears the cache so the next call retries.
  */
-export async function renderDefaultOgImage(): Promise<Uint8Array<ArrayBuffer>> {
+export function renderDefaultOgImage(): Promise<Uint8Array<ArrayBuffer>> {
+  if (!pngPromise) {
+    pngPromise = renderDefaultOgImageUncached().catch((err) => {
+      pngPromise = null
+      throw err
+    })
+  }
+  return pngPromise
+}
+
+async function renderDefaultOgImageUncached(): Promise<
+  Uint8Array<ArrayBuffer>
+> {
   const [fonts] = await Promise.all([loadFonts(), initResvgWasm()])
 
   const element = createElement(
